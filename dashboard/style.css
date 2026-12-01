@@ -123,3 +123,9 @@ section p {
 .connection-card span {
     font-size: 24px;
 }
+.alert {
+    color: #facc15;
+}
+.stat-card.alert {
+    color: #facc15;
+}
