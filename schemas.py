@@ -67,3 +67,43 @@ class IncidentRead(BaseModel):
     incident_status: Literal["Open", "Contained", "Resolved"]
     created_at: datetime
     summary: str | None
+class DetectionEventCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    device_id: int = Field(gt=0)
+    incident_id: int | None = Field(default=None, gt=0)
+    detection_type: Literal[
+        "Flooding", "Unauthorized Access", "Anomaly"
+    ]
+    evidence: str = Field(min_length=1, max_length=10000)
+    anomaly_score: float | None = Field(
+        default=None,
+        allow_inf_nan=False,
+    )
+    detected_at: datetime
+
+    @model_validator(mode="after")
+    def validate_detection_time(self):
+        if (
+            self.detected_at.tzinfo is None
+            or self.detected_at.utcoffset() is None
+        ):
+            raise ValueError(
+                "detected_at must include a timezone"
+            )
+
+        return self
+
+
+class DetectionEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    event_id: int
+    device_id: int
+    incident_id: int | None
+    detection_type: Literal[
+        "Flooding", "Unauthorized Access", "Anomaly"
+    ]
+    evidence: str
+    anomaly_score: float | None
+    detected_at: datetime

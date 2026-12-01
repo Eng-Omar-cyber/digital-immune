@@ -5,7 +5,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import IoTDevice, TrafficObservation, SecurityIncident
+from models import (
+    IoTDevice,
+    TrafficObservation,
+    SecurityIncident,
+    DetectionEvent,
+)
 from schemas import (
     DeviceCreate,
     DeviceRead,
@@ -13,6 +18,8 @@ from schemas import (
     TrafficObservationRead,
     IncidentCreate,
     IncidentRead,
+    DetectionEventCreate,
+    DetectionEventRead,
 )
 from datetime import datetime, timezone
 
@@ -226,3 +233,85 @@ def list_device_incidents(
     ).all()
 
     return [incident_to_response(incident) for incident in incidents]
+def detection_to_response(event: DetectionEvent) -> DetectionEventRead:
+    return DetectionEventRead(
+        event_id=event.event_id,
+        device_id=event.device_id,
+        incident_id=event.incident_id,
+        detection_type=event.detection_type,
+        evidence=event.evidence,
+        anomaly_score=event.anomaly_score,
+        detected_at=event.detected_at.replace(tzinfo=timezone.utc),
+    )
+
+
+@app.post(
+    "/detection-events",
+    response_model=DetectionEventRead,
+    status_code=201,
+)
+def create_detection_event(
+    event: DetectionEventCreate,
+    db: DatabaseSession,
+):
+    if db.get(IoTDevice, event.device_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device not found",
+        )
+
+    if event.incident_id is not None:
+        incident = db.get(SecurityIncident, event.incident_id)
+
+        if incident is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Incident not found",
+            )
+
+        if incident.device_id != event.device_id:
+            raise HTTPException(
+                status_code=422,
+                detail="Event and incident must belong to the same device",
+            )
+
+    new_event = DetectionEvent(
+        device_id=event.device_id,
+        incident_id=event.incident_id,
+        detection_type=event.detection_type,
+        evidence=event.evidence,
+        anomaly_score=event.anomaly_score,
+        detected_at=event.detected_at.astimezone(
+            timezone.utc
+        ).replace(tzinfo=None),
+    )
+
+    db.add(new_event)
+    db.commit()
+    db.refresh(new_event)
+
+    return detection_to_response(new_event)
+@app.get(
+    "/incidents/{incident_id}/detection-events",
+    response_model=list[DetectionEventRead],
+)
+def list_incident_detection_events(
+    incident_id: int,
+    db: DatabaseSession,
+):
+    if db.get(SecurityIncident, incident_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    events = db.scalars(
+        select(DetectionEvent)
+        .where(DetectionEvent.incident_id == incident_id)
+        .order_by(
+            DetectionEvent.detected_at,
+            DetectionEvent.event_id,
+        )
+    ).all()
+
+    return [detection_to_response(event) for event in events]

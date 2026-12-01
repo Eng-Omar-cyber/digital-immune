@@ -108,3 +108,36 @@ class SecurityIncident(Base):
     summary: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )
+class DetectionEvent(Base):
+    __tablename__ = "Detection_Event"
+
+    __table_args__ = (
+        CheckConstraint(
+            "detection_type IN "
+            "('Flooding', 'Unauthorized Access', 'Anomaly')",
+            name="ck_detection_type",
+        ),
+    )
+
+    event_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("IoT_Device.device_id"), nullable=False
+    )
+    incident_id: Mapped[int | None] = mapped_column(
+        ForeignKey("Security_Incident.incident_id"),
+        nullable=True,
+    )
+    detection_type: Mapped[str] = mapped_column(
+        String, nullable=False
+    )
+    evidence: Mapped[str] = mapped_column(
+        Text, nullable=False
+    )
+    anomaly_score: Mapped[float | None] = mapped_column(
+        Float, nullable=True
+    )
+    detected_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False
+    )
