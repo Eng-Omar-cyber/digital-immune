@@ -50,3 +50,20 @@ class TrafficObservationRead(BaseModel):
     message_count: int
     message_rate: float
     traffic_features: str | None
+class IncidentCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    device_id: int = Field(gt=0)
+    severity: Literal["Low", "Medium", "High"]
+    summary: str | None = Field(default=None, max_length=2000)
+
+
+class IncidentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    incident_id: int
+    device_id: int
+    severity: Literal["Low", "Medium", "High"]
+    incident_status: Literal["Open", "Contained", "Resolved"]
+    created_at: datetime
+    summary: str | None

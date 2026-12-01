@@ -5,14 +5,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import IoTDevice, TrafficObservation
+from models import IoTDevice, TrafficObservation, SecurityIncident
 from schemas import (
     DeviceCreate,
     DeviceRead,
     TrafficObservationCreate,
     TrafficObservationRead,
+    IncidentCreate,
+    IncidentRead,
 )
-from datetime import timezone
+from datetime import datetime, timezone
 
 app = FastAPI(title="Digital Immune")
 
@@ -144,3 +146,83 @@ def list_device_observations(
         )
 
     return results
+def incident_to_response(incident: SecurityIncident) -> IncidentRead:
+    return IncidentRead(
+        incident_id=incident.incident_id,
+        device_id=incident.device_id,
+        severity=incident.severity,
+        incident_status=incident.incident_status,
+        created_at=incident.created_at.replace(tzinfo=timezone.utc),
+        summary=incident.summary,
+    )
+
+
+@app.post("/incidents", response_model=IncidentRead, status_code=201)
+def create_incident(
+    incident: IncidentCreate,
+    db: DatabaseSession,
+):
+    if db.get(IoTDevice, incident.device_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device not found",
+        )
+
+    new_incident = SecurityIncident(
+        device_id=incident.device_id,
+        severity=incident.severity,
+        incident_status="Open",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        summary=incident.summary,
+    )
+
+    db.add(new_incident)
+    db.commit()
+    db.refresh(new_incident)
+
+    return incident_to_response(new_incident)
+
+
+@app.get("/incidents", response_model=list[IncidentRead])
+def list_incidents(db: DatabaseSession):
+    incidents = db.scalars(
+        select(SecurityIncident)
+        .order_by(SecurityIncident.incident_id.desc())
+    ).all()
+
+    return [incident_to_response(incident) for incident in incidents]
+@app.get("/incidents/{incident_id}", response_model=IncidentRead)
+def get_incident(
+    incident_id: int,
+    db: DatabaseSession,
+):
+    incident = db.get(SecurityIncident, incident_id)
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    return incident_to_response(incident)
+@app.get(
+    "/devices/{device_id}/incidents",
+    response_model=list[IncidentRead],
+)
+def list_device_incidents(
+    device_id: int,
+    db: DatabaseSession,
+):
+    if db.get(IoTDevice, device_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device not found",
+        )
+
+    incidents = db.scalars(
+        select(SecurityIncident)
+        .where(SecurityIncident.device_id == device_id)
+        .order_by(SecurityIncident.incident_id.desc())
+    ).all()
+
+    return [incident_to_response(incident) for incident in incidents]
