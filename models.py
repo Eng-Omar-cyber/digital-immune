@@ -1,0 +1,110 @@
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from database import Base
+
+
+class IoTDevice(Base):
+    __tablename__ = "IoT_Device"
+
+    __table_args__ = (
+        CheckConstraint(
+            "security_status IN ('Normal', 'Alert', 'Quarantined')",
+            name="ck_device_security_status",
+        ),
+    )
+
+    device_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+    device_name: Mapped[str] = mapped_column(
+        String, nullable=False
+    )
+    device_type: Mapped[str] = mapped_column(
+        String, nullable=False
+    )
+    security_status: Mapped[str] = mapped_column(
+        String, nullable=False, default="Normal"
+    )
+
+class TrafficObservation(Base):
+    __tablename__ = "Traffic_Observation"
+
+    __table_args__ = (
+        CheckConstraint(
+            "window_end > window_start",
+            name="ck_traffic_window",
+        ),
+        CheckConstraint(
+            "message_count >= 0",
+            name="ck_traffic_message_count",
+        ),
+        CheckConstraint(
+            "message_rate >= 0",
+            name="ck_traffic_message_rate",
+        ),
+    )
+
+    observation_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("IoT_Device.device_id"), nullable=False
+    )
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False
+    )
+    window_end: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False
+    )
+    message_count: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    message_rate: Mapped[float] = mapped_column(
+        Float, nullable=False
+    )
+    traffic_features: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
+class SecurityIncident(Base):
+    __tablename__ = "Security_Incident"
+
+    __table_args__ = (
+        CheckConstraint(
+            "severity IN ('Low', 'Medium', 'High')",
+            name="ck_incident_severity",
+        ),
+        CheckConstraint(
+            "incident_status IN ('Open', 'Contained', 'Resolved')",
+            name="ck_incident_status",
+        ),
+    )
+
+    incident_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("IoT_Device.device_id"), nullable=False
+    )
+    severity: Mapped[str] = mapped_column(
+        String, nullable=False
+    )
+    incident_status: Mapped[str] = mapped_column(
+        String, nullable=False, default="Open"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False
+    )
+    summary: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
