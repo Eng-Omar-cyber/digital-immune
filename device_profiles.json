@@ -1,0 +1,41 @@
+{
+    "window_seconds": 10,
+    "monitoring_topic": "dis/monitoring/traffic",
+    "devices": {
+        "sensor-01": {
+            "device_type": "Temperature Sensor",
+            "publish_interval": 5,
+            "min_extra_events": 0,
+            "max_extra_events": 0,
+            "publish_topic": "dis/devices/sensor-01/telemetry"
+        },
+        "sensor-02": {
+            "device_type": "Humidity Sensor",
+            "publish_interval": 7,
+            "min_extra_events": 0,
+            "max_extra_events": 0,
+            "publish_topic": "dis/devices/sensor-02/telemetry"
+        },
+        "sensor-03": {
+            "device_type": "Motion Sensor",
+            "publish_interval": 4,
+            "min_extra_events": 0,
+            "max_extra_events": 0,
+            "publish_topic": "dis/devices/sensor-03/telemetry"
+        },
+        "door-lock-01": {
+            "device_type": "Smart Door Lock",
+            "publish_interval": 10,
+            "min_extra_events": 0,
+            "max_extra_events": 1,
+            "publish_topic": "dis/devices/door-lock-01/telemetry"
+        },
+        "camera-01": {
+            "device_type": "Smart Camera",
+            "publish_interval": 10,
+            "min_extra_events": 0,
+            "max_extra_events": 2,
+            "publish_topic": "dis/devices/camera-01/telemetry"
+        }
+    }
+}
