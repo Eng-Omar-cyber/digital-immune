@@ -1,4 +1,6 @@
 from typing import Annotated
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException 
 from sqlalchemy import select 
@@ -315,3 +317,15 @@ def list_incident_detection_events(
     ).all()
 
     return [detection_to_response(event) for event in events]
+
+BASE_DIR = Path(__file__).resolve().parent
+
+app.mount(
+    "/dashboard",
+    StaticFiles(
+        directory=BASE_DIR / "dashboard",
+        html=True,
+        check_dir=False
+    ),
+    name="dashboard"
+)
