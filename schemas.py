@@ -1,7 +1,8 @@
-from typing import Literal
 
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from datetime import datetime
+
 
 class DeviceCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -17,6 +18,12 @@ class DeviceRead(BaseModel):
     device_name: str
     device_type: str
     security_status: Literal["Normal", "Alert", "Quarantined"]
+
+
+class DeviceStatusUpdate(BaseModel):
+    security_status: Literal["Normal", "Alert", "Quarantined"]
+
+
 class TrafficObservationCreate(BaseModel):
     device_id: int = Field(gt=0)
     window_start: datetime
@@ -50,6 +57,8 @@ class TrafficObservationRead(BaseModel):
     message_count: int
     message_rate: float
     traffic_features: str | None
+
+
 class IncidentCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -67,6 +76,12 @@ class IncidentRead(BaseModel):
     incident_status: Literal["Open", "Contained", "Resolved"]
     created_at: datetime
     summary: str | None
+
+
+class IncidentStatusUpdate(BaseModel):
+    incident_status: Literal["Open", "Contained", "Resolved"]
+
+
 class DetectionEventCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -107,3 +122,42 @@ class DetectionEventRead(BaseModel):
     evidence: str
     anomaly_score: float | None
     detected_at: datetime
+
+
+# Response Action Schemas
+
+class ResponseActionCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    incident_id: int = Field(gt=0)
+    action_type: Literal["Quarantine", "Recovery"]
+    details: str | None = Field(default=None, max_length=2000)
+
+
+class ResponseActionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    action_id: int
+    incident_id: int
+    action_type: Literal["Quarantine", "Recovery"]
+    action_status: Literal["Pending", "Success", "Failed"]
+    verification_status: Literal["Pending", "Verified", "Failed"]
+    created_at: datetime
+    details: str | None
+
+
+class ResponseActionStatusUpdate(BaseModel):
+    action_status: Literal["Pending", "Success", "Failed"]
+    verification_status: Literal["Pending", "Verified", "Failed"]
+
+    @model_validator(mode="after")
+    def validate_status(self):
+        if (
+            self.verification_status == "Verified"
+            and self.action_status != "Success"
+        ):
+            raise ValueError(
+                "Only successful actions can be verified"
+            )
+
+        return self

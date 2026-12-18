@@ -1,9 +1,10 @@
+
 from typing import Annotated
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException 
-from sqlalchemy import select 
+from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -12,16 +13,22 @@ from models import (
     TrafficObservation,
     SecurityIncident,
     DetectionEvent,
+    ResponseAction,
 )
 from schemas import (
     DeviceCreate,
     DeviceRead,
+    DeviceStatusUpdate,
     TrafficObservationCreate,
     TrafficObservationRead,
     IncidentCreate,
     IncidentRead,
+    IncidentStatusUpdate,
     DetectionEventCreate,
     DetectionEventRead,
+    ResponseActionCreate,
+    ResponseActionRead,
+    ResponseActionStatusUpdate,
 )
 from datetime import datetime, timezone
 
@@ -57,6 +64,8 @@ def list_devices(db: DatabaseSession):
     ).all()
 
     return devices
+
+
 @app.get("/devices/{device_id}", response_model=DeviceRead)
 def get_device(device_id: int, db: DatabaseSession):
     device = db.get(IoTDevice, device_id)
@@ -68,6 +77,33 @@ def get_device(device_id: int, db: DatabaseSession):
         )
 
     return device
+
+
+@app.patch(
+    "/devices/{device_id}/status",
+    response_model=DeviceRead,
+)
+def update_device_status(
+    device_id: int,
+    status: DeviceStatusUpdate,
+    db: DatabaseSession,
+):
+    device = db.get(IoTDevice, device_id)
+
+    if device is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device not found",
+        )
+
+    device.security_status = status.security_status
+
+    db.commit()
+    db.refresh(device)
+
+    return device
+
+
 @app.post(
     "/observations",
     response_model=TrafficObservationRead,
@@ -115,6 +151,8 @@ def create_observation(
         message_rate=new_observation.message_rate,
         traffic_features=new_observation.traffic_features,
     )
+
+
 @app.get(
     "/devices/{device_id}/observations",
     response_model=list[TrafficObservationRead],
@@ -155,6 +193,8 @@ def list_device_observations(
         )
 
     return results
+
+
 def incident_to_response(incident: SecurityIncident) -> IncidentRead:
     return IncidentRead(
         incident_id=incident.incident_id,
@@ -200,6 +240,8 @@ def list_incidents(db: DatabaseSession):
     ).all()
 
     return [incident_to_response(incident) for incident in incidents]
+
+
 @app.get("/incidents/{incident_id}", response_model=IncidentRead)
 def get_incident(
     incident_id: int,
@@ -214,6 +256,33 @@ def get_incident(
         )
 
     return incident_to_response(incident)
+
+
+@app.patch(
+    "/incidents/{incident_id}/status",
+    response_model=IncidentRead,
+)
+def update_incident_status(
+    incident_id: int,
+    status: IncidentStatusUpdate,
+    db: DatabaseSession,
+):
+    incident = db.get(SecurityIncident, incident_id)
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    incident.incident_status = status.incident_status
+
+    db.commit()
+    db.refresh(incident)
+
+    return incident_to_response(incident)
+
+
 @app.get(
     "/devices/{device_id}/incidents",
     response_model=list[IncidentRead],
@@ -235,6 +304,8 @@ def list_device_incidents(
     ).all()
 
     return [incident_to_response(incident) for incident in incidents]
+
+
 def detection_to_response(event: DetectionEvent) -> DetectionEventRead:
     return DetectionEventRead(
         event_id=event.event_id,
@@ -293,6 +364,8 @@ def create_detection_event(
     db.refresh(new_event)
 
     return detection_to_response(new_event)
+
+
 @app.get(
     "/incidents/{incident_id}/detection-events",
     response_model=list[DetectionEventRead],
@@ -317,6 +390,101 @@ def list_incident_detection_events(
     ).all()
 
     return [detection_to_response(event) for event in events]
+
+
+# Response Action Management
+
+def action_to_response(action: ResponseAction) -> ResponseActionRead:
+    return ResponseActionRead(
+        action_id=action.action_id,
+        incident_id=action.incident_id,
+        action_type=action.action_type,
+        action_status=action.action_status,
+        verification_status=action.verification_status,
+        created_at=action.created_at.replace(tzinfo=timezone.utc),
+        details=action.details,
+    )
+
+
+@app.post(
+    "/response-actions",
+    response_model=ResponseActionRead,
+    status_code=201,
+)
+def create_response_action(
+    action: ResponseActionCreate,
+    db: DatabaseSession,
+):
+    if db.get(SecurityIncident, action.incident_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    new_action = ResponseAction(
+        incident_id=action.incident_id,
+        action_type=action.action_type,
+        action_status="Pending",
+        verification_status="Pending",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        details=action.details,
+    )
+
+    db.add(new_action)
+    db.commit()
+    db.refresh(new_action)
+
+    return action_to_response(new_action)
+
+
+@app.get(
+    "/incidents/{incident_id}/response-actions",
+    response_model=list[ResponseActionRead],
+)
+def list_response_actions(
+    incident_id: int,
+    db: DatabaseSession,
+):
+    if db.get(SecurityIncident, incident_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    actions = db.scalars(
+        select(ResponseAction)
+        .where(ResponseAction.incident_id == incident_id)
+        .order_by(ResponseAction.action_id)
+    ).all()
+
+    return [action_to_response(action) for action in actions]
+
+
+@app.patch(
+    "/response-actions/{action_id}/status",
+    response_model=ResponseActionRead,
+)
+def update_response_action_status(
+    action_id: int,
+    status: ResponseActionStatusUpdate,
+    db: DatabaseSession,
+):
+    action = db.get(ResponseAction, action_id)
+
+    if action is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Response action not found",
+        )
+
+    action.action_status = status.action_status
+    action.verification_status = status.verification_status
+
+    db.commit()
+    db.refresh(action)
+
+    return action_to_response(action)
+
 
 BASE_DIR = Path(__file__).resolve().parent
 

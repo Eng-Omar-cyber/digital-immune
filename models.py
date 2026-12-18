@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from sqlalchemy import (
@@ -9,6 +10,7 @@ from sqlalchemy import (
     String,
     Text,
 )
+
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -36,6 +38,7 @@ class IoTDevice(Base):
     security_status: Mapped[str] = mapped_column(
         String, nullable=False, default="Normal"
     )
+
 
 class TrafficObservation(Base):
     __tablename__ = "Traffic_Observation"
@@ -76,6 +79,8 @@ class TrafficObservation(Base):
     traffic_features: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )
+
+
 class SecurityIncident(Base):
     __tablename__ = "Security_Incident"
 
@@ -108,6 +113,8 @@ class SecurityIncident(Base):
     summary: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )
+
+
 class DetectionEvent(Base):
     __tablename__ = "Detection_Event"
 
@@ -140,4 +147,59 @@ class DetectionEvent(Base):
     )
     detected_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False
+    )
+
+
+# Response Action Table
+class ResponseAction(Base):
+    __tablename__ = "Response_Action"
+
+    __table_args__ = (
+        CheckConstraint(
+            "action_type IN ('Quarantine', 'Recovery')",
+            name="ck_response_action_type",
+        ),
+        CheckConstraint(
+            "action_status IN ('Pending', 'Success', 'Failed')",
+            name="ck_response_action_status",
+        ),
+        CheckConstraint(
+            "verification_status IN "
+            "('Pending', 'Verified', 'Failed')",
+            name="ck_response_verification_status",
+        ),
+        CheckConstraint(
+            "verification_status != 'Verified' "
+            "OR action_status = 'Success'",
+            name="ck_verified_action_success",
+        ),
+    )
+
+    action_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("Security_Incident.incident_id"),
+        nullable=False,
+    )
+
+    action_type: Mapped[str] = mapped_column(
+        String, nullable=False
+    )
+
+    action_status: Mapped[str] = mapped_column(
+        String, nullable=False, default="Pending"
+    )
+
+    verification_status: Mapped[str] = mapped_column(
+        String, nullable=False, default="Pending"
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False
+    )
+
+    details: Mapped[str | None] = mapped_column(
+        Text, nullable=True
     )
