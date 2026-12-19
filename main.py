@@ -29,6 +29,7 @@ from schemas import (
     ResponseActionCreate,
     ResponseActionRead,
     ResponseActionStatusUpdate,
+    QuarantineResult,
 )
 from datetime import datetime, timezone
 
@@ -486,6 +487,192 @@ def update_response_action_status(
     return action_to_response(action)
 
 
+# Quarantine Management
+
+@app.post(
+    "/incidents/{incident_id}/quarantine",
+    response_model=ResponseActionRead,
+    status_code=201,
+)
+def request_quarantine(
+    incident_id: int,
+    db: DatabaseSession,
+):
+    incident = db.get(SecurityIncident, incident_id)
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    device = db.get(IoTDevice, incident.device_id)
+
+    if device is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device not found",
+        )
+
+    if incident.severity != "High":
+        raise HTTPException(
+            status_code=409,
+            detail="Quarantine requires High severity",
+        )
+
+    if incident.incident_status != "Open":
+        raise HTTPException(
+            status_code=409,
+            detail="Incident must be Open",
+        )
+
+    if device.security_status == "Quarantined":
+        raise HTTPException(
+            status_code=409,
+            detail="Device is already quarantined",
+        )
+
+    active_action = db.scalars(
+        select(ResponseAction)
+        .join(
+            SecurityIncident,
+            ResponseAction.incident_id
+            == SecurityIncident.incident_id,
+        )
+        .where(
+            SecurityIncident.device_id == device.device_id,
+            ResponseAction.action_type == "Quarantine",
+            (ResponseAction.action_status == "Pending")
+            | (
+                (ResponseAction.action_status == "Success")
+                & (ResponseAction.verification_status == "Pending")
+            ),
+        )
+    ).first()
+
+    if active_action is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="An active quarantine request already exists for this device",
+        )
+
+    action = ResponseAction(
+        incident_id=incident_id,
+        action_type="Quarantine",
+        action_status="Pending",
+        verification_status="Pending",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        details="Quarantine requested for a high severity incident",
+    )
+
+    db.add(action)
+    db.commit()
+    db.refresh(action)
+
+    return action_to_response(action)
+
+
+# Quarantine Result Management
+
+@app.post(
+    "/response-actions/{action_id}/quarantine-result",
+    response_model=ResponseActionRead,
+)
+def record_quarantine_result(
+    action_id: int,
+    result: QuarantineResult,
+    db: DatabaseSession,
+):
+    action = db.get(ResponseAction, action_id)
+
+    if action is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Response action not found",
+        )
+
+    if action.action_type != "Quarantine":
+        raise HTTPException(
+            status_code=409,
+            detail="Action is not a quarantine action",
+        )
+
+    if (
+        action.action_status == "Failed"
+        or action.verification_status in ("Verified", "Failed")
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Quarantine action has already been finalized",
+        )
+
+    if (
+        action.action_status == "Success"
+        and result.action_status == "Failed"
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Successful execution cannot be changed to Failed",
+        )
+
+    incident = db.get(SecurityIncident, action.incident_id)
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    if incident.severity != "High":
+        raise HTTPException(
+            status_code=409,
+            detail="Quarantine requires High severity",
+        )
+
+    if incident.incident_status != "Open":
+        raise HTTPException(
+            status_code=409,
+            detail="Incident must be Open",
+        )
+
+    device = db.get(IoTDevice, incident.device_id)
+
+    if device is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device not found",
+        )
+
+    if device.security_status == "Quarantined":
+        raise HTTPException(
+            status_code=409,
+            detail="Device is already quarantined",
+        )
+
+    action.action_status = result.action_status
+    action.verification_status = result.verification_status
+
+    if result.details is not None:
+        action.details = result.details
+
+    if (
+        result.action_status == "Success"
+        and result.verification_status == "Verified"
+    ):
+        device.security_status = "Quarantined"
+        incident.incident_status = "Contained"
+
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    db.refresh(action)
+
+    return action_to_response(action)
+
+
 BASE_DIR = Path(__file__).resolve().parent
 
 app.mount(
@@ -493,7 +680,7 @@ app.mount(
     StaticFiles(
         directory=BASE_DIR / "dashboard",
         html=True,
-        check_dir=False
+        check_dir=False,
     ),
-    name="dashboard"
+    name="dashboard",
 )

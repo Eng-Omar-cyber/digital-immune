@@ -161,3 +161,25 @@ class ResponseActionStatusUpdate(BaseModel):
             )
 
         return self
+
+
+# Quarantine Management Schemas
+
+class QuarantineResult(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    action_status: Literal["Success", "Failed"]
+    verification_status: Literal["Pending", "Verified", "Failed"]
+    details: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_quarantine_result(self):
+        if (
+            self.action_status == "Failed"
+            and self.verification_status != "Pending"
+        ):
+            raise ValueError(
+                "Failed execution must have Pending verification"
+            )
+
+        return self
