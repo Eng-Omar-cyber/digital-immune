@@ -183,3 +183,32 @@ class QuarantineResult(BaseModel):
             )
 
         return self
+
+
+# Recovery Management Schemas
+
+class RecoveryRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    approved: bool = Field(strict=True)
+    details: str | None = Field(default=None, max_length=2000)
+
+
+class RecoveryResult(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    action_status: Literal["Success", "Failed"]
+    verification_status: Literal["Pending", "Verified", "Failed"]
+    details: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_recovery_result(self):
+        if (
+            self.action_status == "Failed"
+            and self.verification_status != "Pending"
+        ):
+            raise ValueError(
+                "Failed recovery must have Pending verification"
+            )
+
+        return self

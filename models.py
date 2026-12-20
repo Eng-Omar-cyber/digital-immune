@@ -1,7 +1,7 @@
-
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     Float,
@@ -151,6 +151,7 @@ class DetectionEvent(Base):
 
 
 # Response Action Table
+
 class ResponseAction(Base):
     __tablename__ = "Response_Action"
 
@@ -178,28 +179,79 @@ class ResponseAction(Base):
     action_id: Mapped[int] = mapped_column(
         Integer, primary_key=True
     )
-
     incident_id: Mapped[int] = mapped_column(
         ForeignKey("Security_Incident.incident_id"),
         nullable=False,
     )
-
     action_type: Mapped[str] = mapped_column(
         String, nullable=False
     )
-
     action_status: Mapped[str] = mapped_column(
         String, nullable=False, default="Pending"
     )
-
     verification_status: Mapped[str] = mapped_column(
         String, nullable=False, default="Pending"
     )
-
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False
     )
-
     details: Mapped[str | None] = mapped_column(
         Text, nullable=True
+    )
+
+
+# Admin User Table
+
+class AdminUser(Base):
+    __tablename__ = "Admin_User"
+
+    admin_id: Mapped[int] = mapped_column(
+        Integer, primary_key=True
+    )
+
+    username: Mapped[str] = mapped_column(
+        String(100),
+        unique=True,
+        nullable=False,
+    )
+
+    password_hash: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None),
+    )
+# Recovery Approval Table
+
+class RecoveryApproval(Base):
+    __tablename__ = "Recovery_Approval"
+
+    action_id: Mapped[int] = mapped_column(
+        ForeignKey("Response_Action.action_id"),
+        primary_key=True,
+    )
+
+    admin_id: Mapped[int] = mapped_column(
+        ForeignKey("Admin_User.admin_id"),
+        nullable=False,
+    )
+
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None),
     )

@@ -1,13 +1,13 @@
-
 from typing import Annotated
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from datetime import datetime, timezone
 
 from database import get_db
+
 from models import (
     IoTDevice,
     TrafficObservation,
@@ -15,6 +15,7 @@ from models import (
     DetectionEvent,
     ResponseAction,
 )
+
 from schemas import (
     DeviceCreate,
     DeviceRead,
@@ -30,10 +31,18 @@ from schemas import (
     ResponseActionRead,
     ResponseActionStatusUpdate,
     QuarantineResult,
+    RecoveryRequest,
+    RecoveryResult,
 )
-from datetime import datetime, timezone
+
+from auth import get_current_admin
+from models import AdminUser, RecoveryApproval
 
 app = FastAPI(title="Digital Immune")
+
+protected_api = APIRouter(
+    dependencies=[Depends(get_current_admin)]
+)
 
 DatabaseSession = Annotated[Session, Depends(get_db)]
 
@@ -43,7 +52,9 @@ def home():
     return {"message": "Digital Immune backend is running"}
 
 
-@app.post("/devices", response_model=DeviceRead, status_code=201)
+# Device Management
+
+@protected_api.post("/devices", response_model=DeviceRead, status_code=201)
 def create_device(device: DeviceCreate, db: DatabaseSession):
     new_device = IoTDevice(
         device_name=device.device_name,
@@ -58,32 +69,24 @@ def create_device(device: DeviceCreate, db: DatabaseSession):
     return new_device
 
 
-@app.get("/devices", response_model=list[DeviceRead])
+@protected_api.get("/devices", response_model=list[DeviceRead])
 def list_devices(db: DatabaseSession):
-    devices = db.scalars(
+    return db.scalars(
         select(IoTDevice).order_by(IoTDevice.device_id)
     ).all()
 
-    return devices
 
-
-@app.get("/devices/{device_id}", response_model=DeviceRead)
+@protected_api.get("/devices/{device_id}", response_model=DeviceRead)
 def get_device(device_id: int, db: DatabaseSession):
     device = db.get(IoTDevice, device_id)
 
     if device is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     return device
 
 
-@app.patch(
-    "/devices/{device_id}/status",
-    response_model=DeviceRead,
-)
+@protected_api.patch("/devices/{device_id}/status", response_model=DeviceRead)
 def update_device_status(
     device_id: int,
     status: DeviceStatusUpdate,
@@ -92,10 +95,34 @@ def update_device_status(
     device = db.get(IoTDevice, device_id)
 
     if device is None:
+        raise HTTPException(404, "Device not found")
+
+    if status.security_status == device.security_status:
+        return device
+
+    if (
+        device.security_status == "Quarantined"
+        or status.security_status == "Quarantined"
+    ):
         raise HTTPException(
-            status_code=404,
-            detail="Device not found",
+            409,
+            "Use quarantine or recovery workflow",
         )
+
+    if status.security_status == "Normal":
+        active_incident = db.scalars(
+            select(SecurityIncident).where(
+                SecurityIncident.device_id == device_id,
+                SecurityIncident.incident_status != "Resolved",
+                SecurityIncident.severity.in_(["Medium", "High"]),
+            )
+        ).first()
+
+        if active_incident is not None:
+            raise HTTPException(
+                409,
+                "Device has unresolved security incidents",
+            )
 
     device.security_status = status.security_status
 
@@ -105,7 +132,25 @@ def update_device_status(
     return device
 
 
-@app.post(
+# Traffic Observations
+
+def observation_to_response(observation):
+    return TrafficObservationRead(
+        observation_id=observation.observation_id,
+        device_id=observation.device_id,
+        window_start=observation.window_start.replace(
+            tzinfo=timezone.utc
+        ),
+        window_end=observation.window_end.replace(
+            tzinfo=timezone.utc
+        ),
+        message_count=observation.message_count,
+        message_rate=observation.message_rate,
+        traffic_features=observation.traffic_features,
+    )
+
+
+@protected_api.post(
     "/observations",
     response_model=TrafficObservationRead,
     status_code=201,
@@ -114,16 +159,12 @@ def create_observation(
     observation: TrafficObservationCreate,
     db: DatabaseSession,
 ):
-    device = db.get(IoTDevice, observation.device_id)
-
-    if device is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+    if db.get(IoTDevice, observation.device_id) is None:
+        raise HTTPException(404, "Device not found")
 
     start = observation.window_start.astimezone(timezone.utc)
     end = observation.window_end.astimezone(timezone.utc)
+
     duration = (end - start).total_seconds()
 
     new_observation = TrafficObservation(
@@ -139,34 +180,16 @@ def create_observation(
     db.commit()
     db.refresh(new_observation)
 
-    return TrafficObservationRead(
-        observation_id=new_observation.observation_id,
-        device_id=new_observation.device_id,
-        window_start=new_observation.window_start.replace(
-            tzinfo=timezone.utc
-        ),
-        window_end=new_observation.window_end.replace(
-            tzinfo=timezone.utc
-        ),
-        message_count=new_observation.message_count,
-        message_rate=new_observation.message_rate,
-        traffic_features=new_observation.traffic_features,
-    )
+    return observation_to_response(new_observation)
 
 
-@app.get(
+@protected_api.get(
     "/devices/{device_id}/observations",
     response_model=list[TrafficObservationRead],
 )
-def list_device_observations(
-    device_id: int,
-    db: DatabaseSession,
-):
+def list_device_observations(device_id: int, db: DatabaseSession):
     if db.get(IoTDevice, device_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     observations = db.scalars(
         select(TrafficObservation)
@@ -174,29 +197,15 @@ def list_device_observations(
         .order_by(TrafficObservation.window_start)
     ).all()
 
-    results = []
-
-    for observation in observations:
-        results.append(
-            TrafficObservationRead(
-                observation_id=observation.observation_id,
-                device_id=observation.device_id,
-                window_start=observation.window_start.replace(
-                    tzinfo=timezone.utc
-                ),
-                window_end=observation.window_end.replace(
-                    tzinfo=timezone.utc
-                ),
-                message_count=observation.message_count,
-                message_rate=observation.message_rate,
-                traffic_features=observation.traffic_features,
-            )
-        )
-
-    return results
+    return [
+        observation_to_response(observation)
+        for observation in observations
+    ]
 
 
-def incident_to_response(incident: SecurityIncident) -> IncidentRead:
+# Security Incidents
+
+def incident_to_response(incident):
     return IncidentRead(
         incident_id=incident.incident_id,
         device_id=incident.device_id,
@@ -207,16 +216,10 @@ def incident_to_response(incident: SecurityIncident) -> IncidentRead:
     )
 
 
-@app.post("/incidents", response_model=IncidentRead, status_code=201)
-def create_incident(
-    incident: IncidentCreate,
-    db: DatabaseSession,
-):
+@protected_api.post("/incidents", response_model=IncidentRead, status_code=201)
+def create_incident(incident: IncidentCreate, db: DatabaseSession):
     if db.get(IoTDevice, incident.device_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     new_incident = SecurityIncident(
         device_id=incident.device_id,
@@ -233,33 +236,27 @@ def create_incident(
     return incident_to_response(new_incident)
 
 
-@app.get("/incidents", response_model=list[IncidentRead])
+@protected_api.get("/incidents", response_model=list[IncidentRead])
 def list_incidents(db: DatabaseSession):
     incidents = db.scalars(
         select(SecurityIncident)
         .order_by(SecurityIncident.incident_id.desc())
     ).all()
 
-    return [incident_to_response(incident) for incident in incidents]
+    return [incident_to_response(i) for i in incidents]
 
 
-@app.get("/incidents/{incident_id}", response_model=IncidentRead)
-def get_incident(
-    incident_id: int,
-    db: DatabaseSession,
-):
+@protected_api.get("/incidents/{incident_id}", response_model=IncidentRead)
+def get_incident(incident_id: int, db: DatabaseSession):
     incident = db.get(SecurityIncident, incident_id)
 
     if incident is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
+        raise HTTPException(404, "Incident not found")
 
     return incident_to_response(incident)
 
 
-@app.patch(
+@protected_api.patch(
     "/incidents/{incident_id}/status",
     response_model=IncidentRead,
 )
@@ -271,12 +268,27 @@ def update_incident_status(
     incident = db.get(SecurityIncident, incident_id)
 
     if incident is None:
+        raise HTTPException(404, "Incident not found")
+
+    if status.incident_status == incident.incident_status:
+        return incident_to_response(incident)
+
+    if incident.severity == "High":
         raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
+            409,
+            "High severity incidents require the response workflow",
         )
 
-    incident.incident_status = status.incident_status
+    if (
+        incident.incident_status != "Open"
+        or status.incident_status != "Resolved"
+    ):
+        raise HTTPException(
+            409,
+            "Invalid incident status transition",
+        )
+
+    incident.incident_status = "Resolved"
 
     db.commit()
     db.refresh(incident)
@@ -284,19 +296,13 @@ def update_incident_status(
     return incident_to_response(incident)
 
 
-@app.get(
+@protected_api.get(
     "/devices/{device_id}/incidents",
     response_model=list[IncidentRead],
 )
-def list_device_incidents(
-    device_id: int,
-    db: DatabaseSession,
-):
+def list_device_incidents(device_id: int, db: DatabaseSession):
     if db.get(IoTDevice, device_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     incidents = db.scalars(
         select(SecurityIncident)
@@ -304,10 +310,12 @@ def list_device_incidents(
         .order_by(SecurityIncident.incident_id.desc())
     ).all()
 
-    return [incident_to_response(incident) for incident in incidents]
+    return [incident_to_response(i) for i in incidents]
 
 
-def detection_to_response(event: DetectionEvent) -> DetectionEventRead:
+# Detection Events
+
+def detection_to_response(event):
     return DetectionEventRead(
         event_id=event.event_id,
         device_id=event.device_id,
@@ -319,7 +327,7 @@ def detection_to_response(event: DetectionEvent) -> DetectionEventRead:
     )
 
 
-@app.post(
+@protected_api.post(
     "/detection-events",
     response_model=DetectionEventRead,
     status_code=201,
@@ -329,24 +337,18 @@ def create_detection_event(
     db: DatabaseSession,
 ):
     if db.get(IoTDevice, event.device_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     if event.incident_id is not None:
         incident = db.get(SecurityIncident, event.incident_id)
 
         if incident is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Incident not found",
-            )
+            raise HTTPException(404, "Incident not found")
 
         if incident.device_id != event.device_id:
             raise HTTPException(
-                status_code=422,
-                detail="Event and incident must belong to the same device",
+                422,
+                "Event and incident must belong to the same device",
             )
 
     new_event = DetectionEvent(
@@ -367,7 +369,7 @@ def create_detection_event(
     return detection_to_response(new_event)
 
 
-@app.get(
+@protected_api.get(
     "/incidents/{incident_id}/detection-events",
     response_model=list[DetectionEventRead],
 )
@@ -376,10 +378,7 @@ def list_incident_detection_events(
     db: DatabaseSession,
 ):
     if db.get(SecurityIncident, incident_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
+        raise HTTPException(404, "Incident not found")
 
     events = db.scalars(
         select(DetectionEvent)
@@ -390,12 +389,12 @@ def list_incident_detection_events(
         )
     ).all()
 
-    return [detection_to_response(event) for event in events]
+    return [detection_to_response(e) for e in events]
 
 
-# Response Action Management
+# Response Actions
 
-def action_to_response(action: ResponseAction) -> ResponseActionRead:
+def action_to_response(action):
     return ResponseActionRead(
         action_id=action.action_id,
         incident_id=action.incident_id,
@@ -407,7 +406,7 @@ def action_to_response(action: ResponseAction) -> ResponseActionRead:
     )
 
 
-@app.post(
+@protected_api.post(
     "/response-actions",
     response_model=ResponseActionRead,
     status_code=201,
@@ -416,41 +415,22 @@ def create_response_action(
     action: ResponseActionCreate,
     db: DatabaseSession,
 ):
-    if db.get(SecurityIncident, action.incident_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
-
-    new_action = ResponseAction(
-        incident_id=action.incident_id,
-        action_type=action.action_type,
-        action_status="Pending",
-        verification_status="Pending",
-        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
-        details=action.details,
+    raise HTTPException(
+        409,
+        "Use the dedicated quarantine or recovery endpoint",
     )
 
-    db.add(new_action)
-    db.commit()
-    db.refresh(new_action)
 
-    return action_to_response(new_action)
-
-
-@app.get(
+@protected_api.get(
     "/incidents/{incident_id}/response-actions",
     response_model=list[ResponseActionRead],
 )
-def list_response_actions(
+def list_incident_response_actions(
     incident_id: int,
     db: DatabaseSession,
 ):
     if db.get(SecurityIncident, incident_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
+        raise HTTPException(404, "Incident not found")
 
     actions = db.scalars(
         select(ResponseAction)
@@ -458,10 +438,10 @@ def list_response_actions(
         .order_by(ResponseAction.action_id)
     ).all()
 
-    return [action_to_response(action) for action in actions]
+    return [action_to_response(a) for a in actions]
 
 
-@app.patch(
+@protected_api.patch(
     "/response-actions/{action_id}/status",
     response_model=ResponseActionRead,
 )
@@ -473,88 +453,63 @@ def update_response_action_status(
     action = db.get(ResponseAction, action_id)
 
     if action is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Response action not found",
-        )
+        raise HTTPException(404, "Action not found")
 
-    action.action_status = status.action_status
-    action.verification_status = status.verification_status
-
-    db.commit()
-    db.refresh(action)
-
-    return action_to_response(action)
+    raise HTTPException(
+        409,
+        "Use the dedicated action result endpoint",
+    )
 
 
-# Quarantine Management
+# Quarantine Workflow
 
-@app.post(
+@protected_api.post(
     "/incidents/{incident_id}/quarantine",
     response_model=ResponseActionRead,
     status_code=201,
 )
-def request_quarantine(
-    incident_id: int,
-    db: DatabaseSession,
-):
+def request_quarantine(incident_id: int, db: DatabaseSession):
     incident = db.get(SecurityIncident, incident_id)
 
     if incident is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
+        raise HTTPException(404, "Incident not found")
 
     device = db.get(IoTDevice, incident.device_id)
 
     if device is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     if incident.severity != "High":
-        raise HTTPException(
-            status_code=409,
-            detail="Quarantine requires High severity",
-        )
+        raise HTTPException(409, "Incident severity must be High")
 
     if incident.incident_status != "Open":
-        raise HTTPException(
-            status_code=409,
-            detail="Incident must be Open",
-        )
+        raise HTTPException(409, "Incident must be Open")
 
     if device.security_status == "Quarantined":
-        raise HTTPException(
-            status_code=409,
-            detail="Device is already quarantined",
-        )
+        raise HTTPException(409, "Device is already quarantined")
 
-    active_action = db.scalars(
+    existing_action = db.scalars(
         select(ResponseAction)
         .join(
             SecurityIncident,
-            ResponseAction.incident_id
-            == SecurityIncident.incident_id,
+            ResponseAction.incident_id == SecurityIncident.incident_id,
         )
         .where(
             SecurityIncident.device_id == device.device_id,
             ResponseAction.action_type == "Quarantine",
-            (ResponseAction.action_status == "Pending")
-            | (
-                (ResponseAction.action_status == "Success")
-                & (ResponseAction.verification_status == "Pending")
+            (
+                (ResponseAction.action_status == "Pending")
+                |
+                (
+                    (ResponseAction.action_status == "Success")
+                    & (ResponseAction.verification_status == "Pending")
+                )
             ),
         )
     ).first()
 
-    if active_action is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="An active quarantine request already exists for this device",
-        )
+    if existing_action is not None:
+        raise HTTPException(409, "Quarantine action already pending")
 
     action = ResponseAction(
         incident_id=incident_id,
@@ -572,13 +527,11 @@ def request_quarantine(
     return action_to_response(action)
 
 
-# Quarantine Result Management
-
-@app.post(
+@protected_api.post(
     "/response-actions/{action_id}/quarantine-result",
     response_model=ResponseActionRead,
 )
-def record_quarantine_result(
+def quarantine_result(
     action_id: int,
     result: QuarantineResult,
     db: DatabaseSession,
@@ -586,68 +539,41 @@ def record_quarantine_result(
     action = db.get(ResponseAction, action_id)
 
     if action is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Response action not found",
-        )
+        raise HTTPException(404, "Action not found")
 
     if action.action_type != "Quarantine":
-        raise HTTPException(
-            status_code=409,
-            detail="Action is not a quarantine action",
-        )
+        raise HTTPException(409, "Action must be Quarantine")
 
     if (
         action.action_status == "Failed"
         or action.verification_status in ("Verified", "Failed")
     ):
-        raise HTTPException(
-            status_code=409,
-            detail="Quarantine action has already been finalized",
-        )
+        raise HTTPException(409, "Action is already finalized")
 
     if (
         action.action_status == "Success"
-        and result.action_status == "Failed"
+        and result.action_status != "Success"
     ):
-        raise HTTPException(
-            status_code=409,
-            detail="Successful execution cannot be changed to Failed",
-        )
+        raise HTTPException(409, "Successful action cannot be reversed")
 
     incident = db.get(SecurityIncident, action.incident_id)
 
     if incident is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
+        raise HTTPException(404, "Incident not found")
 
     if incident.severity != "High":
-        raise HTTPException(
-            status_code=409,
-            detail="Quarantine requires High severity",
-        )
+        raise HTTPException(409, "Incident severity must be High")
 
     if incident.incident_status != "Open":
-        raise HTTPException(
-            status_code=409,
-            detail="Incident must be Open",
-        )
+        raise HTTPException(409, "Incident must be Open")
 
     device = db.get(IoTDevice, incident.device_id)
 
     if device is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Device not found",
-        )
+        raise HTTPException(404, "Device not found")
 
     if device.security_status == "Quarantined":
-        raise HTTPException(
-            status_code=409,
-            detail="Device is already quarantined",
-        )
+        raise HTTPException(409, "Device is already quarantined")
 
     action.action_status = result.action_status
     action.verification_status = result.verification_status
@@ -673,6 +599,218 @@ def record_quarantine_result(
     return action_to_response(action)
 
 
+# Recovery Workflow
+
+def find_other_high_incident(incident, db):
+    return db.scalars(
+        select(SecurityIncident).where(
+            SecurityIncident.device_id == incident.device_id,
+            SecurityIncident.incident_id != incident.incident_id,
+            SecurityIncident.severity == "High",
+            SecurityIncident.incident_status != "Resolved",
+        )
+    ).first()
+
+
+@protected_api.post(
+    "/incidents/{incident_id}/recovery",
+    response_model=ResponseActionRead,
+    status_code=201,
+)
+def request_recovery(
+    incident_id: int,
+    request: RecoveryRequest,
+    db: DatabaseSession,
+    admin: Annotated[AdminUser, Depends(get_current_admin)],
+):
+    if not request.approved:
+        raise HTTPException(403, "Admin approval is required")
+
+    incident = db.get(SecurityIncident, incident_id)
+
+    if incident is None:
+        raise HTTPException(404, "Incident not found")
+
+    device = db.get(IoTDevice, incident.device_id)
+
+    if device is None:
+        raise HTTPException(404, "Device not found")
+
+    if incident.incident_status != "Contained":
+        raise HTTPException(409, "Incident must be Contained")
+
+    if device.security_status != "Quarantined":
+        raise HTTPException(409, "Device must be Quarantined")
+
+    verified_quarantine = db.scalars(
+        select(ResponseAction).where(
+            ResponseAction.incident_id == incident_id,
+            ResponseAction.action_type == "Quarantine",
+            ResponseAction.action_status == "Success",
+            ResponseAction.verification_status == "Verified",
+        )
+    ).first()
+
+    if verified_quarantine is None:
+        raise HTTPException(409, "Verified quarantine is required")
+
+    if find_other_high_incident(incident, db) is not None:
+        raise HTTPException(
+            409,
+            "Device has another unresolved high severity incident",
+        )
+
+    existing_recovery = db.scalars(
+        select(ResponseAction)
+        .join(
+            SecurityIncident,
+            ResponseAction.incident_id == SecurityIncident.incident_id,
+        )
+        .where(
+            SecurityIncident.device_id == device.device_id,
+            ResponseAction.action_type == "Recovery",
+            (
+                (ResponseAction.action_status == "Pending")
+                |
+                (
+                    (ResponseAction.action_status == "Success")
+                    & (ResponseAction.verification_status == "Pending")
+                )
+            ),
+        )
+    ).first()
+
+    if existing_recovery is not None:
+        raise HTTPException(409, "Recovery action already pending")
+
+    action = ResponseAction(
+        incident_id=incident_id,
+        action_type="Recovery",
+        action_status="Pending",
+        verification_status="Pending",
+        created_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        details=request.details or "Recovery approved by admin",
+    )
+
+    try:
+        db.add(action)
+        db.flush()
+
+        approval = RecoveryApproval(
+            action_id=action.action_id,
+            admin_id=admin.admin_id,
+            approved_at=datetime.now(
+                timezone.utc
+            ).replace(tzinfo=None),
+        )
+
+        db.add(approval)
+        db.commit()
+
+    except Exception:
+        db.rollback()
+        raise
+
+    db.refresh(action)
+
+    return action_to_response(action)
+
+
+@protected_api.post(
+    "/response-actions/{action_id}/recovery-result",
+    response_model=ResponseActionRead,
+)
+def recovery_result(
+    action_id: int,
+    result: RecoveryResult,
+    db: DatabaseSession,
+):
+    action = db.get(ResponseAction, action_id)
+
+    if action is None:
+        raise HTTPException(404, "Action not found")
+
+    if action.action_type != "Recovery":
+        raise HTTPException(409, "Action must be Recovery")
+
+    approval = db.get(RecoveryApproval, action_id)
+
+    if approval is None:
+        raise HTTPException(409, "Admin approval record is required")
+
+    if (
+        action.action_status == "Failed"
+        or action.verification_status in ("Verified", "Failed")
+    ):
+        raise HTTPException(409, "Action is already finalized")
+
+    if (
+        action.action_status == "Success"
+        and result.action_status != "Success"
+    ):
+        raise HTTPException(409, "Successful action cannot be reversed")
+
+    incident = db.get(SecurityIncident, action.incident_id)
+
+    if incident is None:
+        raise HTTPException(404, "Incident not found")
+
+    device = db.get(IoTDevice, incident.device_id)
+
+    if device is None:
+        raise HTTPException(404, "Device not found")
+
+    if device.security_status != "Quarantined":
+        raise HTTPException(409, "Device must be Quarantined")
+
+    if incident.incident_status != "Contained":
+        raise HTTPException(409, "Incident must be Contained")
+
+    if (
+        result.action_status == "Success"
+        and result.verification_status == "Verified"
+    ):
+        if find_other_high_incident(incident, db) is not None:
+            raise HTTPException(
+                409,
+                "Device has another unresolved high severity incident",
+            )
+
+        other_incident = db.scalars(
+            select(SecurityIncident).where(
+                SecurityIncident.device_id == device.device_id,
+                SecurityIncident.incident_id != incident.incident_id,
+                SecurityIncident.incident_status != "Resolved",
+                SecurityIncident.severity.in_(["Medium", "High"]),
+            )
+        ).first()
+
+        incident.incident_status = "Resolved"
+
+        if other_incident is not None:
+            device.security_status = "Alert"
+        else:
+            device.security_status = "Normal"
+
+    action.action_status = result.action_status
+    action.verification_status = result.verification_status
+
+    if result.details is not None:
+        action.details = result.details
+
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    db.refresh(action)
+
+    return action_to_response(action)
+
+
+# Frontend Dashboard
+
 BASE_DIR = Path(__file__).resolve().parent
 
 app.mount(
@@ -684,3 +822,30 @@ app.mount(
     ),
     name="dashboard",
 )
+from auth import router as auth_router
+
+app.include_router(auth_router)
+
+@protected_api.get("/response-actions/{action_id}/approval")
+def get_recovery_approval(
+    action_id: int,
+    db: DatabaseSession,
+):
+    approval = db.get(RecoveryApproval, action_id)
+
+    if approval is None:
+        raise HTTPException(404, "Recovery approval not found")
+
+    admin = db.get(AdminUser, approval.admin_id)
+
+    return {
+        "action_id": approval.action_id,
+        "admin_id": approval.admin_id,
+        "username": admin.username,
+        "approved_at": approval.approved_at.replace(
+            tzinfo=timezone.utc
+        ),
+    }
+
+
+app.include_router(protected_api)
