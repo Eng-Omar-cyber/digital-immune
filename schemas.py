@@ -10,6 +10,13 @@ class DeviceCreate(BaseModel):
     device_name: str = Field(min_length=1, max_length=100)
     device_type: str = Field(min_length=1, max_length=50)
 
+    external_device_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+    )
+
 
 class DeviceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -17,7 +24,18 @@ class DeviceRead(BaseModel):
     device_id: int
     device_name: str
     device_type: str
+    external_device_id: str | None = None
     security_status: Literal["Normal", "Alert", "Quarantined"]
+
+
+class DeviceExternalIdUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    external_device_id: str = Field(
+        min_length=1,
+        max_length=100,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+    )
 
 
 class DeviceStatusUpdate(BaseModel):

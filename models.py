@@ -7,6 +7,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Index,
     String,
     Text,
 )
@@ -24,6 +25,11 @@ class IoTDevice(Base):
             "security_status IN ('Normal', 'Alert', 'Quarantined')",
             name="ck_device_security_status",
         ),
+        Index(
+            "uq_iot_device_external_id",
+            "external_device_id",
+            unique=True,
+        ),
     )
 
     device_id: Mapped[int] = mapped_column(
@@ -32,6 +38,11 @@ class IoTDevice(Base):
     device_name: Mapped[str] = mapped_column(
         String, nullable=False
     )
+    external_device_id: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
     device_type: Mapped[str] = mapped_column(
         String, nullable=False
     )

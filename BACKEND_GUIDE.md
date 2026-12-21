@@ -263,7 +263,6 @@ recovery, approval tracking, and invalid workflow transitions.
 
 ## 15. Pending Team Integration
 
-- Agreement on device ID mapping.
 - Agreement on traffic feature structure.
 - Integration with MQTT simulation and traffic collection.
 - Integration with the detection engine.
@@ -278,3 +277,41 @@ using simulated execution results.
 Actual MQTT isolation and recovery are not connected yet.
 The backend is a development prototype, not a
 production-ready security service.
+
+## 16. Device Identity Integration
+
+Each device has two identifiers:
+
+- device_id: Internal integer primary key.
+- external_device_id: Unique external string identifier.
+
+External identifiers agreed by the team:
+
+- sensor-01
+- sensor-02
+- sensor-03
+- door-lock-01
+- camera-01
+
+Device identity endpoints:
+
+- POST /devices
+- GET /devices/by-external-id/{external_device_id}
+- PATCH /devices/{device_id}/external-id
+
+External IDs cannot be changed after assignment through
+the current API. Duplicate external IDs are rejected.
+
+Existing databases must be migrated using:
+
+python migrate_device_identity.py
+
+Run automated identity tests using:
+
+python test_device_identity.py
+
+Internal IDs may differ between database installations.
+External IDs remain consistent across team components.
+
+Team devices must be registered in each local database.
+Database files must not be uploaded to GitHub.

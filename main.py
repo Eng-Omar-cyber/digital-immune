@@ -2,7 +2,9 @@ from typing import Annotated
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+from sqlite3 import SQLITE_CONSTRAINT_UNIQUE
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 
@@ -20,6 +22,7 @@ from schemas import (
     DeviceCreate,
     DeviceRead,
     DeviceStatusUpdate,
+    DeviceExternalIdUpdate,
     TrafficObservationCreate,
     TrafficObservationRead,
     IncidentCreate,
@@ -55,15 +58,34 @@ def home():
 # Device Management
 
 @protected_api.post("/devices", response_model=DeviceRead, status_code=201)
-def create_device(device: DeviceCreate, db: DatabaseSession):
+def create_device(
+    device: DeviceCreate,
+    db: DatabaseSession,
+):
     new_device = IoTDevice(
         device_name=device.device_name,
         device_type=device.device_type,
+        external_device_id=device.external_device_id,
         security_status="Normal",
     )
 
-    db.add(new_device)
-    db.commit()
+    try:
+        db.add(new_device)
+        db.commit()
+
+    except IntegrityError as exc:
+        db.rollback()
+
+        if getattr(
+            exc.orig, "sqlite_errorcode", None
+        ) == SQLITE_CONSTRAINT_UNIQUE:
+            raise HTTPException(
+                409,
+                "External device ID already exists",
+            )
+
+        raise
+
     db.refresh(new_device)
 
     return new_device
@@ -74,6 +96,98 @@ def list_devices(db: DatabaseSession):
     return db.scalars(
         select(IoTDevice).order_by(IoTDevice.device_id)
     ).all()
+
+
+@protected_api.get(
+    "/devices/by-external-id/{external_device_id}",
+    response_model=DeviceRead,
+)
+def get_device_by_external_id(
+    external_device_id: str,
+    db: DatabaseSession,
+):
+    device = db.scalar(
+        select(IoTDevice).where(
+            IoTDevice.external_device_id == external_device_id
+        )
+    )
+
+    if device is None:
+        raise HTTPException(404, "Device not found")
+
+    return device
+
+
+@protected_api.patch(
+    "/devices/{device_id}/external-id",
+    response_model=DeviceRead,
+)
+def assign_external_device_id(
+    device_id: int,
+    identity: DeviceExternalIdUpdate,
+    db: DatabaseSession,
+):
+    device = db.get(IoTDevice, device_id)
+
+    if device is None:
+        raise HTTPException(404, "Device not found")
+
+    if device.external_device_id == identity.external_device_id:
+        return device
+
+    if device.external_device_id is not None:
+        raise HTTPException(
+            409,
+            "External device ID is already assigned",
+        )
+
+    try:
+        result = db.execute(
+            update(IoTDevice)
+            .where(
+                IoTDevice.device_id == device_id,
+                IoTDevice.external_device_id.is_(None),
+            )
+            .values(
+                external_device_id=identity.external_device_id
+            )
+        )
+
+        if result.rowcount != 1:
+            db.rollback()
+
+            device = db.get(IoTDevice, device_id)
+
+            if (
+                device is not None
+                and device.external_device_id
+                == identity.external_device_id
+            ):
+                return device
+
+            raise HTTPException(
+                409,
+                "External device ID is already assigned",
+            )
+
+        db.commit()
+
+    except IntegrityError as exc:
+        db.rollback()
+
+        if getattr(
+            exc.orig, "sqlite_errorcode", None
+        ) == SQLITE_CONSTRAINT_UNIQUE:
+            raise HTTPException(
+                409,
+                "External device ID already exists",
+            )
+
+        raise
+
+    db.refresh(device)
+
+    return device
 
 
 @protected_api.get("/devices/{device_id}", response_model=DeviceRead)
