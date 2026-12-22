@@ -266,3 +266,115 @@ class RecoveryApproval(Base):
             timezone.utc
         ).replace(tzinfo=None),
     )
+# Detection Result Table
+
+class DetectionResult(Base):
+    __tablename__ = "Detection_Result"
+
+    __table_args__ = (
+        CheckConstraint(
+            "window_end > window_start",
+            name="ck_detection_result_window",
+        ),
+        CheckConstraint(
+            "risk_score BETWEEN 0 AND 100",
+            name="ck_detection_result_risk_score",
+        ),
+        CheckConstraint(
+            "risk_level IN ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+            name="ck_detection_result_risk_level",
+        ),
+        CheckConstraint(
+            "detection_method IN "
+            "('none', 'rule_based', 'machine_learning', 'hybrid')",
+            name="ck_detection_result_method",
+        ),
+        Index(
+            "uq_detection_result_window",
+            "device_id",
+            "window_start",
+            "window_end",
+            unique=True,
+        ),
+    )
+
+    result_id: Mapped[int] = mapped_column(
+        Integer,
+        primary_key=True,
+    )
+
+    device_id: Mapped[int] = mapped_column(
+        ForeignKey("IoT_Device.device_id"),
+        nullable=False,
+    )
+
+    observation_id: Mapped[int] = mapped_column(
+        ForeignKey("Traffic_Observation.observation_id"),
+        unique=True,
+        nullable=False,
+    )
+
+    incident_id: Mapped[int | None] = mapped_column(
+        ForeignKey("Security_Incident.incident_id"),
+        nullable=True,
+    )
+
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+    )
+
+    window_end: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+    )
+
+    threat_detected: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+    )
+
+    detection_method: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+    )
+
+    risk_score: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    risk_level: Mapped[str] = mapped_column(
+        String(10),
+        nullable=False,
+    )
+
+    payload_json: Mapped[str] = mapped_column(
+        Text,
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(
+            timezone.utc
+        ).replace(tzinfo=None),
+    )
+
+
+# Detection Result / Event Relationship
+
+class DetectionResultEvent(Base):
+    __tablename__ = "Detection_Result_Event"
+
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("Detection_Result.result_id"),
+        primary_key=True,
+    )
+
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("Detection_Event.event_id"),
+        primary_key=True,
+        unique=True,
+    )

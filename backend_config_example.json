@@ -1,0 +1,51 @@
+{
+  "backend": {
+    "base_url": "http://127.0.0.1:8000",
+    "detection_endpoint": "/detection-results",
+    "http_method": "POST",
+    "content_type": "application/json",
+    "timeout_seconds": 10
+  },
+  "authentication": {
+    "type": "Bearer",
+    "header_name": "Authorization",
+    "token_environment_variable": "DIGITAL_IMMUNE_DETECTION_TOKEN"
+  },
+  "retry": {
+    "enabled": true,
+    "persistent_queue": true,
+    "initial_delay_seconds": 5,
+    "max_delay_seconds": 60,
+    "retry_on_connection_error": true,
+    "retryable_status_codes": [
+      500,
+      502,
+      503,
+      504
+    ],
+    "success_status_codes": [
+      200,
+      201
+    ],
+    "non_retryable_status_codes": [
+      401,
+      404,
+      409,
+      422
+    ]
+  },
+  "integration": {
+    "database_mode": "integration",
+    "send_normal_results": true,
+    "monitoring_window_seconds": 10,
+    "timezone": "UTC",
+    "results_per_request": 1
+  },
+  "devices": [
+    "sensor-01",
+    "sensor-02",
+    "sensor-03",
+    "door-lock-01",
+    "camera-01"
+  ]
+}

@@ -230,3 +230,266 @@ class RecoveryResult(BaseModel):
             )
 
         return self
+# Detection Result Integration Schemas
+
+from datetime import timezone, timedelta
+from pydantic import field_validator
+
+
+class DetectionRiskFactors(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    flooding: bool = Field(strict=True)
+    unauthorized_access: bool = Field(strict=True)
+    ml_anomaly: bool = Field(strict=True)
+
+
+class DetectionEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message_count: int = Field(
+        ge=0,
+        strict=True,
+    )
+
+    message_rate: float = Field(
+        ge=0,
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    flooding_threshold: float = Field(
+        ge=0,
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    unauthorized_attempts: int = Field(
+        ge=0,
+        strict=True,
+    )
+
+    unauthorized_threshold: float = Field(
+        ge=0,
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+
+class DetectionResultCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str = Field(
+        min_length=1,
+        max_length=100,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+    )
+
+    window_start: datetime
+    window_end: datetime
+
+    threat_detected: bool = Field(strict=True)
+
+    detected_attacks: list[
+        Literal["flooding", "unauthorized_access"]
+    ] = Field(max_length=2)
+
+    detection_method: Literal[
+        "none",
+        "rule_based",
+        "machine_learning",
+        "hybrid",
+    ]
+
+    rule_detected: bool = Field(strict=True)
+
+    ml_prediction: int = Field(
+        ge=0,
+        le=1,
+        strict=True,
+    )
+
+    ml_detected: bool = Field(strict=True)
+
+    anomaly_score: float = Field(
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    risk_score: int = Field(
+        ge=0,
+        le=100,
+        strict=True,
+    )
+
+    risk_level: Literal[
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL",
+    ]
+
+    risk_factors: DetectionRiskFactors
+    evidence: DetectionEvidence
+
+
+    @field_validator(
+        "window_start",
+        "window_end",
+        mode="before",
+    )
+    @classmethod
+    def validate_timestamp(cls, value):
+        if not isinstance(value, str) or "T" not in value:
+            raise ValueError(
+                "Timestamp must use ISO 8601 format"
+            )
+
+        timestamp = datetime.fromisoformat(value)
+
+        if (
+            timestamp.tzinfo is None
+            or timestamp.utcoffset() is None
+        ):
+            raise ValueError(
+                "Timestamp must include timezone"
+            )
+
+        return timestamp.astimezone(timezone.utc)
+
+
+    @model_validator(mode="after")
+    def validate_detection_result(self):
+
+        # Validate monitoring window
+
+        if (
+            self.window_end - self.window_start
+            != timedelta(seconds=10)
+        ):
+            raise ValueError(
+                "Monitoring window must be 10 seconds"
+            )
+
+        # Validate duplicate attack labels
+
+        attacks = set(self.detected_attacks)
+
+        if len(attacks) != len(self.detected_attacks):
+            raise ValueError(
+                "Duplicate attack types are not allowed"
+            )
+
+        # Validate rule-based detection
+
+        if self.rule_detected != bool(attacks):
+            raise ValueError(
+                "Inconsistent rule-based detection"
+            )
+
+        # Validate ML prediction
+
+        if self.ml_detected != (
+            self.ml_prediction == 1
+        ):
+            raise ValueError(
+                "Inconsistent ML prediction"
+            )
+
+        # Validate hybrid detection decision
+
+        expected_threat = (
+            self.rule_detected or self.ml_detected
+        )
+
+        if self.threat_detected != expected_threat:
+            raise ValueError(
+                "Inconsistent threat detection"
+            )
+
+        # Validate detection method
+
+        if self.rule_detected and self.ml_detected:
+            expected_method = "hybrid"
+
+        elif self.rule_detected:
+            expected_method = "rule_based"
+
+        elif self.ml_detected:
+            expected_method = "machine_learning"
+
+        else:
+            expected_method = "none"
+
+        if self.detection_method != expected_method:
+            raise ValueError(
+                "Inconsistent detection method"
+            )
+
+        # Validate risk factors
+
+        if self.risk_factors.flooding != (
+            "flooding" in attacks
+        ):
+            raise ValueError(
+                "Inconsistent flooding risk factor"
+            )
+
+        if self.risk_factors.unauthorized_access != (
+            "unauthorized_access" in attacks
+        ):
+            raise ValueError(
+                "Inconsistent unauthorized access risk factor"
+            )
+
+        if (
+            self.risk_factors.ml_anomaly
+            != self.ml_detected
+        ):
+            raise ValueError(
+                "Inconsistent ML anomaly risk factor"
+            )
+
+        # Validate risk classification
+
+        if self.risk_score <= 24:
+            expected_level = "LOW"
+
+        elif self.risk_score <= 49:
+            expected_level = "MEDIUM"
+
+        elif self.risk_score <= 74:
+            expected_level = "HIGH"
+
+        else:
+            expected_level = "CRITICAL"
+
+        if self.risk_level != expected_level:
+            raise ValueError(
+                "Risk level does not match risk score"
+            )
+
+        # Validate message rate
+
+        expected_rate = (
+            self.evidence.message_count / 10
+        )
+
+        if abs(
+            self.evidence.message_rate - expected_rate
+        ) > 0.000001:
+            raise ValueError(
+                "Message rate does not match monitoring window"
+            )
+
+        return self
+
+
+class DetectionResultResponse(BaseModel):
+    result_id: int
+    device_id: int
+    external_device_id: str
+    observation_id: int
+    incident_id: int | None
+    event_ids: list[int]
+    duplicate: bool

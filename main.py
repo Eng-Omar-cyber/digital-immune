@@ -963,3 +963,6 @@ def get_recovery_approval(
 
 
 app.include_router(protected_api)
+from detection_api import router as detection_router
+
+app.include_router(detection_router)

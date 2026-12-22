@@ -1,0 +1,139 @@
+{
+  "normal": {
+    "device_id": "sensor-01",
+    "window_start": "2026-12-02T00:00:00+00:00",
+    "window_end": "2026-12-02T00:00:10+00:00",
+    "threat_detected": false,
+    "detected_attacks": [],
+    "detection_method": "none",
+    "rule_detected": false,
+    "ml_prediction": 0,
+    "ml_detected": false,
+    "anomaly_score": -0.0748923167392076,
+    "risk_score": 0,
+    "risk_level": "LOW",
+    "risk_factors": {
+      "flooding": false,
+      "unauthorized_access": false,
+      "ml_anomaly": false
+    },
+    "evidence": {
+      "message_count": 2,
+      "message_rate": 0.2,
+      "flooding_threshold": 20,
+      "unauthorized_attempts": 0,
+      "unauthorized_threshold": 1
+    }
+  },
+  "flooding": {
+    "device_id": "sensor-01",
+    "window_start": "2026-12-02T00:00:10+00:00",
+    "window_end": "2026-12-02T00:00:20+00:00",
+    "threat_detected": true,
+    "detected_attacks": [
+      "flooding"
+    ],
+    "detection_method": "rule_based",
+    "rule_detected": true,
+    "ml_prediction": 0,
+    "ml_detected": false,
+    "anomaly_score": -0.05,
+    "risk_score": 50,
+    "risk_level": "HIGH",
+    "risk_factors": {
+      "flooding": true,
+      "unauthorized_access": false,
+      "ml_anomaly": false
+    },
+    "evidence": {
+      "message_count": 50,
+      "message_rate": 5.0,
+      "flooding_threshold": 20,
+      "unauthorized_attempts": 0,
+      "unauthorized_threshold": 1
+    }
+  },
+  "unauthorized_access": {
+    "device_id": "camera-01",
+    "window_start": "2026-12-02T00:00:20+00:00",
+    "window_end": "2026-12-02T00:00:30+00:00",
+    "threat_detected": true,
+    "detected_attacks": [
+      "unauthorized_access"
+    ],
+    "detection_method": "rule_based",
+    "rule_detected": true,
+    "ml_prediction": 0,
+    "ml_detected": false,
+    "anomaly_score": -0.05,
+    "risk_score": 60,
+    "risk_level": "HIGH",
+    "risk_factors": {
+      "flooding": false,
+      "unauthorized_access": true,
+      "ml_anomaly": false
+    },
+    "evidence": {
+      "message_count": 1,
+      "message_rate": 0.1,
+      "flooding_threshold": 20,
+      "unauthorized_attempts": 3,
+      "unauthorized_threshold": 1
+    }
+  },
+  "ml_only_anomaly": {
+    "device_id": "sensor-02",
+    "window_start": "2026-12-02T00:00:30+00:00",
+    "window_end": "2026-12-02T00:00:40+00:00",
+    "threat_detected": true,
+    "detected_attacks": [],
+    "detection_method": "machine_learning",
+    "rule_detected": false,
+    "ml_prediction": 1,
+    "ml_detected": true,
+    "anomaly_score": -0.15,
+    "risk_score": 30,
+    "risk_level": "MEDIUM",
+    "risk_factors": {
+      "flooding": false,
+      "unauthorized_access": false,
+      "ml_anomaly": true
+    },
+    "evidence": {
+      "message_count": 2,
+      "message_rate": 0.2,
+      "flooding_threshold": 20,
+      "unauthorized_attempts": 0,
+      "unauthorized_threshold": 1
+    }
+  },
+  "hybrid_detection": {
+    "device_id": "sensor-03",
+    "window_start": "2026-12-02T00:00:40+00:00",
+    "window_end": "2026-12-02T00:00:50+00:00",
+    "threat_detected": true,
+    "detected_attacks": [
+      "flooding",
+      "unauthorized_access"
+    ],
+    "detection_method": "hybrid",
+    "rule_detected": true,
+    "ml_prediction": 1,
+    "ml_detected": true,
+    "anomaly_score": -0.25,
+    "risk_score": 100,
+    "risk_level": "CRITICAL",
+    "risk_factors": {
+      "flooding": true,
+      "unauthorized_access": true,
+      "ml_anomaly": true
+    },
+    "evidence": {
+      "message_count": 60,
+      "message_rate": 6.0,
+      "flooding_threshold": 20,
+      "unauthorized_attempts": 5,
+      "unauthorized_threshold": 1
+    }
+  }
+}
