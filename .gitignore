@@ -25,3 +25,10 @@ dist/
 
 *.pyc
 *.bak
+
+# Private keys and protected settings
+*.pem
+*.key
+*.clixml
+*.pfx
+*.p12

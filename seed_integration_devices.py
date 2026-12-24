@@ -1,80 +1,31 @@
+"""Only add missing MT-1 test devices. Existing stable IDs are never changed."""
 from sqlalchemy import select
-
-from database import (
-    SessionLocal,
-    DATABASE_MODE,
-    DB_PATH,
-)
-
-from models import IoTDevice
+from database import SessionLocal, DATABASE_MODE, DB_PATH
+from models import Company, IoTDevice
+from device_profiles import LEGACY_DEMO_TYPES, PROFILES
 
 
-DEVICES = [
-    ("sensor-01", "Temperature Sensor", "Sensor"),
-    ("sensor-02", "Humidity Sensor", "Sensor"),
-    ("sensor-03", "Motion Sensor", "Sensor"),
-    ("door-lock-01", "Smart Door Lock", "Door Lock"),
-    ("camera-01", "Smart Camera", "Camera"),
-]
-
-
-def seed_devices():
-
-    if (
-        DATABASE_MODE != "integration"
-        or DB_PATH.name != "digital_immune_test.db"
-    ):
-        raise SystemExit(
-            "Operation blocked: Integration database required"
-        )
-
-    results = []
-
+def main():
+    if DATABASE_MODE != "integration" or DB_PATH.name != "digital_immune_test.db":
+        raise SystemExit("Integration database required")
     with SessionLocal.begin() as db:
-
-        for external_id, name, device_type in DEVICES:
-
-            device = db.scalar(
-                select(IoTDevice).where(
-                    IoTDevice.external_device_id
-                    == external_id
-                )
-            )
-
-            if device is None:
-
-                device = IoTDevice(
-                    device_name=name,
-                    device_type=device_type,
-                    external_device_id=external_id,
-                    security_status="Normal",
-                )
-
-                db.add(device)
-                db.flush()
-
-                operation = "Created"
-
-            else:
-                operation = "Already exists"
-
-            results.append(
-                (
-                    operation,
-                    device.device_id,
-                    device.external_device_id,
-                )
-            )
-
-    for operation, internal_id, external_id in results:
-        print(
-            f"{operation}: "
-            f"Internal ID={internal_id}, "
-            f"External ID={external_id}"
-        )
-
-    print("Integration devices ready successfully")
+        for code in ("company-a", "company-b"):
+            company = db.scalar(select(Company).where(Company.company_code == code))
+            if company is None:
+                raise RuntimeError(f"Missing demo company: {code}")
+            for device_type in PROFILES:
+                existing = db.scalar(select(IoTDevice).where(
+                    IoTDevice.company_id == company.company_id,
+                    IoTDevice.device_type == device_type).limit(1))
+                if existing is not None:
+                    print("Preserved:", company.company_code, existing.external_device_id)
+                    continue
+                external = f"company-{company.company_id}-{device_type.replace('_', '-')}-01"
+                db.add(IoTDevice(company_id=company.company_id, device_name=device_type,
+                                 device_type=device_type, external_device_id=external,
+                                 provisioning_status="Pending", security_status="Normal"))
+                print("Created Pending:", company.company_code, external)
 
 
 if __name__ == "__main__":
-    seed_devices()
+    main()

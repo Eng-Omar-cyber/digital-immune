@@ -1,452 +1,131 @@
-# Digital Immune System
-## Backend and Detection Engine Integration Contract
+# DIS • MT-1 — Backend integration handoff (MT-1 integration-ready, 2026-12-24)
+**Status:** Approved MT-1 contract is unchanged. This file distinguishes the implemented and locally tested batch from the remaining agreed work. Not a claim of end-to-end integration.
+**Local base URL:** `http://127.0.0.1:8000` on the same computer. Use a configured private HTTPS address with certificate validation across computers. Batch 3 refuses operational API requests in local database mode. No real tokens in the frontend, Git, or examples.
 
-### 1. Responsibilities
+## Current route status
+| Owner | Method and path | Batch 3 |
+|---|---|---|
+| Yazan | POST /auth/login (form username, password) | Implemented; company/admin + operator login, pending refused |
+| Yazan | GET /auth/me | Implemented; role, company_id (null for operator), profile |
+| Yazan | POST /companies/invitations | Implemented; mocked tests and actual Gmail delivery verified |
+| Yazan | GET /companies/invitations | Implemented; operator only |
+| Yazan | POST /companies/invitations/{invitation_id}/resend | Implemented; rotates token |
+| Yazan | POST /auth/activate | Implemented; single-use, expiry, hashed password |
+| Yazan | POST /devices, GET /devices, GET /devices/{device_id} | Implemented; owner assigned server-side, ID generated, Pending provisioning |
+| Ahmed / Awn provisioning | GET /service/device-profiles | Implemented; separate service tokens and company scopes |
+| Awn provisioning | POST /service/devices/{external_device_id}/provisioning-result | Implemented; owner checked, security status unchanged |
+| Ahmed | POST /detection-results | Implemented; header required, Ready device, atomic writes, duplicate handling |
+| Yazan | GET /detection-results?limit=100 | Implemented; not the detector POST auth |
+| Yazan | GET /incidents, GET /incidents/{incident_id}, GET /incidents/{incident_id}/detection-events, GET /incidents/{incident_id}/response-actions, GET /devices/{device_id}/observations | Implemented; all tenant scoped |
+| Yazan | POST /incidents/{incident_id}/quarantine, POST /incidents/{incident_id}/recovery | Implemented; approval persisted; signed command only via Controller |
+| Yazan | GET /response-actions/{action_id}/approval | Implemented; own-company historical admin approval; Controller live approval |
+| Awn Controller | GET /service/controller/actions | Implemented; scoped approved Pending actions, signed RS256 |
+| Awn Controller | POST /response-actions/{action_id}/quarantine-result and /recovery-result | Implemented; Controller-only, verified issuance and durable idempotent results |
+| Yazan | Legacy PATCH status and manual POST observation/incident/detection-event/response-action routes | Scoped; unauthorized objects 404; manual writes that bypass trusted workflows refused 409 |
+| All | Actual OpenAPI | See openapi_mt1_batch3.json; available at /openapi.json in a migrated integration instance |
 
-Student 1 - Backend Development:
-- Device registration and identification.
-- REST API and request validation.
-- Detection result storage.
-- Incident management.
-- Device security status management.
-- Response action management.
-- Authentication and authorization.
+## Authentication and scope
+Admin JWT: bearer; 30-minute expiry; company and role cross-checked with current DB account and active company. Operator has no company operational access. Every existing tenant-specific query/mutation is scoped; composite foreign keys block mismatched relationships. The first limited operator can be bootstrapped locally via create_admin.py. Company invitation flow is implemented in batch 2; actual Gmail SMTP delivery, resend and manual API activation have been verified on the Backend host; Yazan's activation page remains to be integrated.
 
-Student 3 - Detection and Machine Learning:
-- Data preprocessing.
-- Feature preparation.
-- Rule-based detection.
-- Machine learning anomaly detection.
-- Hybrid detection.
-- Risk assessment.
-- Delivery of detection results to the Backend.
+Services use distinct opaque bearer tokens; not admin JWTs:
+- Ahmed: DIGITAL_IMMUNE_DETECTION_TOKEN and DIGITAL_IMMUNE_DETECTION_COMPANY_IDS.
+- Awn provisioning: DIGITAL_IMMUNE_PROVISIONING_TOKEN and DIGITAL_IMMUNE_PROVISIONING_COMPANY_IDS.
+- Awn Controller: DIGITAL_IMMUNE_CONTROLLER_TOKEN and DIGITAL_IMMUNE_CONTROLLER_COMPANY_IDS.
+Company scopes are comma-separated positive IDs or explicit `*` only for trusted central services. Missing scope fails closed; duplicate token configuration is rejected when the matching token is used. The device MQTT credentials and these service credentials never share secrets. 401 invalid/missing token, 403 recognized service outside its authority, 503 unavailable configuration. No real secrets included.
 
-Actual MQTT quarantine and recovery execution belong
-to Student 2 and require further integration.
-
-### 2. Communication Protocol
-
-Protocol: REST API
-Backend framework: FastAPI
-Tested FastAPI version: 0.163.1
-Data format: JSON
-
-Local Base URL:
-http://127.0.0.1:8000
-
-Endpoint:
-POST /detection-results
-
-Swagger Documentation:
-http://127.0.0.1:8000/docs
-
-### 3. Authentication
-
-The detection service uses independent Bearer authentication.
-
-Required HTTP headers:
-
-Authorization: Bearer <DETECTION_SERVICE_TOKEN>
-Content-Type: application/json
-
-The Backend reads the detection service token from:
-
-DIGITAL_IMMUNE_DETECTION_TOKEN
-
-The detection service must not use an administrator account
-or administrator JWT.
-
-Tokens must not be committed to GitHub, included in reports,
-or shared through screenshots.
-
-Initial integration must remain local or within an
-appropriately secured private environment.
-
-### 4. Device Identification
-
-The Backend maintains two device identifiers:
-
-- device_id: Internal integer primary key.
-- external_device_id: Unique external string identifier.
-
-Student 3 sends the external identifier in the device_id
-field of the detection result.
-
-The Backend resolves it to its internal integer identifier.
-
-Registered external identifiers:
-
-| External Device ID | Device Type |
-|---|---|
-| sensor-01 | Temperature Sensor |
-| sensor-02 | Humidity Sensor |
-| sensor-03 | Motion Sensor |
-| door-lock-01 | Smart Door Lock |
-| camera-01 | Smart Camera |
-
-Internal integer identifiers may differ between databases.
-Student 3 must not hardcode internal identifiers.
-
-### 5. Detection Result Structure
-
-Each request contains one detection result.
-
-All fields in the agreed result structure should be sent.
-
-| Field | Data Type |
-|---|---|
-| device_id | String |
-| window_start | UTC ISO 8601 timestamp |
-| window_end | UTC ISO 8601 timestamp |
-| threat_detected | Boolean |
-| detected_attacks | Array of strings |
-| detection_method | String |
-| rule_detected | Boolean |
-| ml_prediction | Integer |
-| ml_detected | Boolean |
-| anomaly_score | Number |
-| risk_score | Integer |
-| risk_level | String |
-| risk_factors | JSON object |
-| evidence | JSON object |
-
-Example:
-
+## Device registry and provisioning
+Company admin POST /devices, JSON:
 ```json
-{
-  "device_id": "sensor-01",
-  "window_start": "2026-12-02T00:00:00+00:00",
-  "window_end": "2026-12-02T00:00:10+00:00",
-  "threat_detected": false,
-  "detected_attacks": [],
-  "detection_method": "none",
-  "rule_detected": false,
-  "ml_prediction": 0,
-  "ml_detected": false,
-  "anomaly_score": -0.0748923167392076,
-  "risk_score": 0,
-  "risk_level": "LOW",
-  "risk_factors": {
-    "flooding": false,
-    "unauthorized_access": false,
-    "ml_anomaly": false
-  },
-  "evidence": {
-    "message_count": 2,
-    "message_rate": 0.2,
-    "flooding_threshold": 20,
-    "unauthorized_attempts": 0,
-    "unauthorized_threshold": 1
-  }
-}
+{"device_name":"Temperature 01","device_type":"temperature"}
 ```
-
-The monitoring window duration is 10 seconds.
-
-The Backend validates incoming values and their consistency.
-The authoritative validation implementation is
-DetectionResultCreate in schemas.py.
-
-### 6. Detection Logic
-
-Supported rule-based attack identifiers:
-
-- flooding
-- unauthorized_access
-
-Machine learning prediction:
-
-- 0 = Normal
-- 1 = Anomaly
-
-Supported detection methods:
-
-- none
-- rule_based
-- machine_learning
-- hybrid
-
-The hybrid decision is:
-
-threat_detected = rule_detected OR ml_detected
-
-An empty detected_attacks list does not necessarily mean
-that the device is behaving normally.
-
-An ML-only detection can have:
-
-- threat_detected = true
-- detected_attacks = []
-- ml_detected = true
-
-The anomaly score is a model decision score,
-not a probability or percentage.
-
-### 7. Risk Assessment
-
-Student 3 is responsible for calculating risk.
-
-| Detection Factor | Risk Points |
-|---|---:|
-| ML Anomaly | 30 |
-| Flooding | 50 |
-| Unauthorized Access | 60 |
-
-The combined score is capped at 100.
-
-| Risk Level | Score |
-|---|---|
-| LOW | 0-24 |
-| MEDIUM | 25-49 |
-| HIGH | 50-74 |
-| CRITICAL | 75-100 |
-
-The Backend preserves the supplied risk score and risk level.
-
-The existing Security Incident model uses:
-
-- Low
-- Medium
-- High
-
-Incident severity mapping:
-
-| Detection Risk Level | Incident Severity |
-|---|---|
-| LOW | Low |
-| MEDIUM | Medium |
-| HIGH | High |
-| CRITICAL | High |
-
-The original CRITICAL value remains preserved in the
-detection result.
-
-The Backend does not run the detection model or independently
-calculate the detection risk score.
-
-### 8. Publishing Policy
-
-Student 3 should send all monitoring results, including:
-
-- Normal windows.
-- Rule-based detection results.
-- Machine learning anomalies.
-- Hybrid detection results.
-
-Normal windows are stored without creating security incidents.
-
-Threat windows are stored and associated with security
-incidents and detection events.
-
-A detected threat can change a device from Normal to Alert.
-
-A normal result does not automatically release a quarantined
-device or resolve an existing security incident.
-
-Actual MQTT quarantine is not performed by this endpoint.
-
-### 9. Duplicate Handling
-
-A detection result is identified using:
-
-- Device identity.
-- window_start.
-- window_end.
-
-Timestamps are normalized to UTC.
-
-New result:
-HTTP 201 Created.
-
-Identical previously stored result:
-HTTP 200 OK, duplicate = true.
-
-Conflicting result for an existing monitoring window:
-HTTP 409 Conflict.
-
-Student 3 does not generate the Backend result_id
-or event_id.
-
-The Backend generates and returns these identifiers.
-
-### 10. Response Structure
-
-Example of a newly stored normal result:
-
+201 response example (IDs illustrative; external ID is generated by backend, do not manufacture it from name):
 ```json
-{
-  "result_id": 1,
-  "device_id": 1,
-  "external_device_id": "sensor-01",
-  "observation_id": 1,
-  "incident_id": null,
-  "event_ids": [],
-  "duplicate": false
-}
+{"device_id":8,"company_id":42,"device_name":"Temperature 01","device_type":"temperature","external_device_id":"company-42-temperature-0123456789abcdef0123456789abcdef","security_status":"Normal","provisioning_status":"Pending"}
 ```
+Invalid body/type or injected company_id/external_device_id: 422. Non-owned resource: 404. Legacy external IDs already registered remain immutable, even if they lack a company prefix; resolve ownership from the trusted profile. New IDs contain company_id and a server-generated suffix. Never infer ownership/type from ID strings.
 
-For a previously stored identical result, the Backend
-returns the original identifiers with duplicate = true.
-
-Threat results can contain an incident_id and one or more
-event_ids.
-
-The identifiers are generated by the database.
-
-### 11. Error Handling
-
-| HTTP Status | Meaning |
-|---|---|
-| 200 | Identical result already stored |
-| 201 | New result stored successfully |
-| 401 | Missing or invalid detection service token |
-| 404 | External device identifier not registered |
-| 409 | Different result exists for the same window |
-| 422 | Invalid request data |
-| 503 | Integration service unavailable or not configured |
-
-Recommended client timeout: 10 seconds.
-
-Student 3 should maintain a persistent local queue of
-results whose storage has not been confirmed.
-
-HTTP 200 and 201 confirm successful storage.
-
-Connection failures and temporary server errors may be
-retried with a delay.
-
-HTTP 401 requires authentication configuration to be checked.
-
-HTTP 404 requires device registration to be checked.
-
-HTTP 409 and 422 require investigation instead of
-repeatedly sending the same invalid or conflicting data.
-
-The retry queue is a Student 3 responsibility and has
-not yet been tested with the Backend.
-
-### 12. Integration Database
-
-Initial integration uses a separate SQLite database:
-
-digital_immune_test.db
-
-Database mode environment variable:
-
-DIGITAL_IMMUNE_DB_MODE=integration
-
-The existing local development database remains separate:
-
-digital_immune.db
-
-Synthetic detection data must not be mixed with the
-final system data.
-
-### 13. Backend Setup
-
-Windows PowerShell commands:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+GET /service/device-profiles -> 200 array (pending devices included for provisioning; detector must skip anything not Ready). Element example:
+```json
+{"company_id":42,"device_id":"company-42-sensor-01","device_type":"temperature","publish_interval_seconds":5,"max_extra_events_per_window":0,"provisioning_status":"Ready"}
 ```
-
-Select the integration database:
-
-```powershell
-$env:DIGITAL_IMMUNE_DB_MODE = "integration"
+Approved profile rows (type, seconds, extra, flooding count):
+temperature 5 0 20; humidity 7 0 20; motion 4 0 30; door_lock 10 1 20; camera 10 2 30.
+Provisioning service POST /service/devices/{external_device_id}/provisioning-result:
+```json
+{"company_id":42,"provisioning_status":"Ready"}
 ```
+200 updated profile; Failed also accepted. Unknown/wrong owner 404, unauthorized service scope 403. No change to security_status. Awn must not re-enable quarantined devices when synchronizing.
 
-Initialize the integration database:
+## MQTT (Awn -> Ahmed; agreed, not implemented in Backend)
+`dis/companies/{company_id}/devices/{device_id}/telemetry` and `dis/companies/{company_id}/monitoring/traffic`, Mosquitto 127.0.0.1:1884, monitoring QoS 1 non-retained. Eight monitoring fields unchanged; no company_id in body. The topic company ID and trusted profile must agree; only Ready devices monitored. No legacy and new parallel publish. No network/firewall isolation.
 
-```powershell
-python -c "import models; from database import Base, engine, DB_PATH; assert DB_PATH.name == 'digital_immune_test.db'; Base.metadata.create_all(engine)"
+## Detector -> Backend
+POST /detection-results with Content-Type application/json, Authorization Bearer <DETECTION_SERVICE_TOKEN>, X-Company-ID: 42 required. Exactly the approved 14 top-level JSON fields (see detection_payload_examples.json), no company_id added to body. Validate scope and registered active company/device ownership. Non-Ready device 503; wrong owner 404 same as unknown; missing/invalid header 422; scope denied 403. Preserve risk values from detector; backend validates consistency without recomputing weights. Natural windows stored without creating incidents. Four exact levels LOW/MEDIUM/HIGH/CRITICAL. ML-only can have an empty detected_attacks list. Historical incidents formerly High are labeled legacy_severity and mapped to HIGH without guessing whether they were critical.
+
+201 acknowledgement keys unchanged:
+```json
+{"result_id":51,"device_id":8,"external_device_id":"company-42-sensor-01","observation_id":71,"incident_id":33,"event_ids":[55],"duplicate":false}
 ```
+Same device/window normalized UTC and identical payload -> 200 same identifiers, duplicate=true. Different payload same key -> 409. 401/403/404/409/422 isolate for review; retry network, 500/502/503/504 with 5–60s backoff, 10s timeout. Detector persists outbox before send, never stores secrets.
+GET /detection-results?limit=100 company admin only; array contains result_id, company_id, internal device_id, external_device_id, observation_id, incident_id, window_start, window_end, threat_detected, detection_method, risk_score, risk_level, and payload with the exact stored detector JSON. Limit 1–200.
 
-Register the five integration devices:
-
-```powershell
-python seed_integration_devices.py
+## Company invitation contract (implemented in batch 2)
+Operator bearer JWT: POST /companies/invitations exact JSON:
+```json
+{"company_name":"Company D","admin_email":"it-d@example.com"}
 ```
-
-Configure a new private detection service token in the
-current terminal environment.
-
-Start the Backend from the same terminal:
-
-```powershell
-python -m uvicorn main:app --host 127.0.0.1 --port 8000
+201 creates a new company and its pending initial Company Admin; 200 for an identical retry by normalized email + company name (returns existing state, does not send twice). 409 if the email is already registered to a different account/company. Company ID and code are server-generated. The shared database does not enforce globally unique company display names; identity is the company ID. A failed SMTP send leaves the company and account intact. The HTTP 201 indicates creation, not guaranteed delivery; the UI must check **delivery_status**. Example response (illustrative):
+```json
+{"invitation_id":13,"company_id":42,"company_name":"Company D","admin_email":"it-d@example.com","status":"Pending","delivery_status":"Sent"}
 ```
+GET /companies/invitations -> 200 array of exactly the same six fields. 401 unauthenticated, 403 for company admin or non-operator. No token or password returned. Status: Pending (valid, unconsumed), Active (activated), Expired (validity elapsed), Revoked (disabled invitation). Delivery status: Pending, Sent (SMTP server accepted), Failed (delivery failed or configuration missing). Sent does not prove inbox delivery. An expired pending row is reported as Expired without writing on GET.
 
-The service token must match between the Backend and
-the Detection Engine client.
+POST /companies/invitations/{invitation_id}/resend -> 200 same six fields; no request body. Unknown ID 404, active/revoked/ineligible invitation 409. A new random token and new expiry replace the old token hash; the old link is invalid. A failed send returns delivery_status=Failed; use resend rather than a second create. A server interruption after persisting the invitation may leave Pending delivery; the operator can resend. The SMTP attempt is synchronous with 10-second connection/socket timeouts; allow time for mail operations and avoid blind repeated clicks. Concurrent creation/activation is serialized in SQLite; a concurrent resend invalidates the previous link even if the earlier email arrives later.
 
-Do not publish the token or expose the development
-server publicly.
+POST /auth/activate exact JSON, no JWT:
+```json
+{"token":"<TOKEN_FROM_EMAIL_FRAGMENT>","password":"<PASSWORD_CHOSEN_BY_COMPANY_ADMIN>"}
+```
+200 {"status":"Active"}; 400 invalid/expired/used link or ineligible account; 422 malformed body/invalid password; no token/password echoed. Password is 12–128 characters. Token is random 32 bytes encoded as 43 URL-safe characters; only SHA-256 digest is stored. Activation is atomic and single-use. Pending account has no password hash and cannot log in. Successful activation uses the existing password hasher and sets the fixed company_admin role/account Active. The user subsequently logs in through /auth/login. Do not infer role or company from data supplied by the page.
 
-### 14. Relevant Backend Source Files
+### Yazan's activation page
+Configured origin + /dashboard/activate.html#token=<TOKEN>. The backend does not provide a replacement frontend. Yazan must implement the page at this exact path and the operator invitation form/list/resend controls. Read the fragment on load, clear the fragment using history.replaceState, retain the token only in page memory, never log it or store it in localStorage/sessionStorage, disable third-party scripts/analytics on this page, send token and password only in the POST body. Opening the link is not an activation action. The API and served activation page use no-store and no-referrer headers. On success, redirect to login; on failure show a safe message; user can reopen the email. Show delivery Failed independently of Pending activation and offer Resend. Do not show controls for viewing operational company data to the operator.
 
-| File | Responsibility |
-|---|---|
-| main.py | FastAPI application and router registration |
-| database.py | Database configuration and sessions |
-| models.py | Database models and relationships |
-| schemas.py | Detection result validation |
-| detection_api.py | Detection result processing |
-| detection_service_auth.py | Detection service authentication |
-| seed_integration_devices.py | Integration device registration |
-| requirements.txt | Python dependencies |
+### SMTP environment
+See backend_config_example.json. DIGITAL_IMMUNE_PUBLIC_ORIGIN must be a reachable trusted origin with HTTPS (HTTP allowed only for the local loopback demonstration; recipient must open it on the server machine). SMTP with TLS certificate validation, starttls or ssl, configured host/port/from and paired username/password (only if required by provider). Automated tests use mock SMTP; Omar's Windows demonstration separately verified actual Gmail authentication, inbox delivery and a successful resend/activation via API. Store settings privately in the runtime environment. SMTP server acceptance is not an inbox receipt. Never print activation tokens, real passwords, SMTP credentials, or request bodies.
 
-These source files are available in the Backend repository
-after the integration changes are committed.
+## Approved Controller contract (REST; implemented in batch 3)
+Backend does not publish MQTT quarantine/recovery control requests. The Controller executes and verifies MQTT operations on Awn's side.
 
-### 15. Local Validation Results
+### Admin approval
+POST /incidents/{incident_id}/quarantine and /recovery, company-admin JWT, exact body {"approved":true} (optional details string already supported). Both persist Pending Response_Action and Action_Approval with company ID, actor and timestamp; no physical action is assumed. HIGH and CRITICAL both require explicit approval. Ready device, authorized admin, eligible open incident for quarantine; verified nonlegacy quarantine and no other unresolved HIGH/CRITICAL for recovery. 201 created; 403 declined; 409 duplicate pending/invalid state; 404 cross-company; 503 device not Ready. The previous direct state-changing routes remain closed. The operator cannot approve.
 
-The following tests passed through local Swagger
-requests and database verification:
+### Pull and check the signed command (Awn)
+GET /service/controller/actions, Authorization: Bearer <CONTROLLER_SERVICE_TOKEN>. Response 200 array, only approved Pending eligible actions in service scope, empty array if none. Separate opaque service credential, never user JWT. 503 if RS256 configuration missing. Example (placeholder, not a functional token):
+```json
+{"action_id":81,"incident_id":33,"company_id":42,"device_id":"company-42-sensor-01","action_type":"Quarantine","risk_level":"HIGH","approved_by":17,"approved_at":"2026-12-21T20:00:00Z","command_token":"<SIGNED_JWS>"}
+```
+Recovery has action_type "Recovery", separate action_id and separate approval. Device ID is the external String; incident/action/approver/company IDs are integer. All eight fields other than command_token are exact signed claims. Additional JWT claims: iss=dis-backend, aud=dis-controller, iat, exp, jti. Fixed RS256, separate signing key >=2048 bits (generated 3072). The private key stays with Backend, public key is pinned by Controller. Default command lifetime 120 seconds, configurable 30–600 sec. A valid pending command is returned with the same token across pulls and backend restarts. Expired command never authorizes execution. An expired command that has never passed the live approval check may be re-signed with a new jti if approval and state are still valid. A previously authorized but unresolved expired command is never reissued automatically; await the controller's durable result / operator investigation. Use synchronized UTC clocks.
 
-- Detection service authentication.
-- Normal detection result.
-- Identical duplicate handling.
-- Conflicting result rejection.
-- Flooding detection result.
-- Unauthorized access detection result.
-- Machine learning only anomaly.
-- Hybrid detection result.
-- Unknown device rejection.
-- Invalid risk score rejection.
-- Database storage and device status verification.
+Controller verifies **signature and exact claimed values before any execution**, with a pinned public key, fixed algorithms=["RS256"], issuer="dis-backend", audience="dis-controller", required iss/aud/iat/exp/jti and all fields; reject expired, wrong algo, signature, mismatched fields or data types. Immediately before the operation call GET /response-actions/{action_id}/approval with Controller service credential. Backend rechecks ownership, current actor/company activity, risk, device readiness and incident eligibility. Response 200 exactly the eight command fields plus approved=true (no token). Compare every field/type with signed command and verify token still unexpired; refuse when approval is unavailable, 409 or any mismatch. 404 missing action, 403 outside service scope. GET records the first approved execution authorization in Controller_Command. Admin's existing GET approval uses user JWT and returns historical own-company approval metadata (not execution permission).
 
-Observed database results:
+Controller must keep its own durable action_id ledger and outbox: reserve action before applying broker changes, verify actual MQTT enforcement, preserve/replay a stored result on repeated pulls, never blindly re-execute an ambiguous started action after crash; reconcile actual broker state first. Backend deduplicates received results, not physical MQTT operations. If a new threat/disabled admin arises before the approval check, action is blocked. There is an unavoidable time gap between remote check and execution; send the true verified outcome even if conditions change after authorization.
 
-| Table | Records |
-|---|---:|
-| IoT_Device | 5 |
-| Traffic_Observation | 5 |
-| Detection_Result | 5 |
-| Security_Incident | 4 |
-| Detection_Event | 6 |
-| Detection_Result_Event | 6 |
+### Execution results (Awn)
+POST /response-actions/{action_id}/quarantine-result OR /recovery-result matching action type, Controller bearer only:
+```json
+{"action_status":"Success","verification_status":"Verified","details":"Verified in simulation"}
+```
+Exact allowed keys, details optional/null/string <=2000 characters. Success or Failed execution; Pending, Verified or Failed verification. Failed execution must carry Pending verification. 200 response is ResponseActionRead (action_id, incident_id, action_type, action_status, verification_status, created_at, details). 401 invalid identity, 403 wrong service/scope, 404 unknown action, 409 wrong path, unissued/unauthorized action or conflicting result, 422 invalid result. An authenticated matching result can arrive after command expiry if the live approval check was recorded while valid; this is a report of an already authorized execution, not a new authorization.
 
-These results were obtained using manually submitted
-synthetic detection results.
+Only Success+Verified updates device/incident state: quarantine -> Quarantined/Contained; recovery -> Normal/Resolved if no unresolved threat, else Alert (same incident left Open if new high/critical evidence arrived since recovery approval; other unresolved incidents preserved). Failed execution / failed verification leave security and incident statuses unchanged and are visible on the response action. Success+Pending does not update device; only a later Success+Verified or Success+Failed can finalize verification. Exact replay, including previously accepted interim result, returns current action state without any writes. Conflicting replay is 409; no terminal result overwrite. New action after a failed terminal attempt requires new admin approval. A second pending action for a device is blocked. The schema/ledger records issuance snapshots, jti/times, approved authorization, request details and all accepted results; no key included. Not a live proof of controller execution.
 
-### 16. Pending Integration Work
+Safety boundary: unresolved other HIGH/CRITICAL blocks recovery; this version deliberately does **not** add an unapproved manual high/critical incident closure or cancel/reissue of an already authorized ambiguous action. Such cases remain blocked for investigation. The final project must exercise this behavior and decide the authorized reconciliation procedure if needed, rather than automatically clearing incidents. No network-level isolation; only MQTT.
 
-- Connect the actual Student 3 Detection Engine client.
-- Test connection failure and persistent retry behavior.
-- Test repeated detections and incident correlation.
-- Verify dashboard representation with Student 4.
-- Integrate actual MQTT monitoring data from Student 2.
-- Integrate quarantine and recovery execution.
-- Perform final end-to-end system testing.
+### Keys and local settings
+Run generate_controller_keys.py once to create a fresh local folder under the current user's DigitalImmune-keys outside Git. Configure DIGITAL_IMMUNE_CONTROLLER_PRIVATE_KEY_FILE with the printed private PEM path; share only controller_public.pem with Awn by a trusted channel, verify its fingerprint and pin that key. Restrict the private file to the Backend account; never send or commit it. Keep distinct tokens and scopes from the earlier contract. See backend_config_example.json. Use HTTPS across machines with certificate validation. Use only synthetic local keys in test fixtures. No real controller or MQTT broker is started by Backend tests.
 
-The Backend detection endpoint has passed the initial
-local integration tests.
-
-Actual communication between the Detection Engine program
-and the Backend has not yet been validated.
-
-The current system is a development prototype and is not
-a production-ready security service.
+## Scope and evidence (2026-12-24)
+Omar's Windows integration DB has completed both MT-1 migrations and the three service credentials are configured and restored from encrypted local settings. Observed on Windows: Batch 1 and Batch 2 passed; migration to Controller_Command succeeded with backup; the 3072-bit signing key loads and TTL=120 seconds; actual Gmail authentication and invitation delivery; new Company D (company_id 4), invite 201 Pending/Sent, resend and activation (Active), authenticated company_admin profile 200 and initial empty device list 200; register device internal ID 11 in Company D 201/Pending, read a different company's existing device ID 1 rejected 404; recovered 18 configuration settings in a new terminal; Detector and Provisioner profiles and Controller command pull each returned 200 using runtime service credentials in local TestClient. This last test confirms service authentication/routes, not a live Awn/Ahmed process or real physical operation.
+Batch 3 local synthetic tests exercised 82 PASS checks, actual RS256 signing with temporary keys and mock controller; 45 Batch 1 plus 38 Batch 2 regression checks passed in the assistant's local environment. Historical migration tests passed locally. The actual Windows Batch 3 migration succeeded; the supplied last Windows screenshot does not show the full Batch 3 test transcript, so do not claim all 82 Windows checks have been independently inspected. Legacy test_device_identity.py/test_recovery.py are superseded by current regression suites; not claimed passed.
+Remaining: live Ahmed/Awn/Yazan integration, new MQTT namespaces and provisioning, real Controller signature validation and physical broker verification, cross-machine secure connectivity if needed, activation page and dashboard in Yazan's scope, full end-to-end run and final evidence. No network-level isolation.
