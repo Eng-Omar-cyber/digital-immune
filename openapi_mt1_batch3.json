@@ -1,0 +1,3127 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Digital Immune",
+    "version": "MT-1-batch-3"
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Home",
+        "operationId": "home__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Login",
+        "operationId": "login_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_login_auth_login_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get Admin Profile",
+        "operationId": "get_admin_profile_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminProfile"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/companies/invitations": {
+      "get": {
+        "tags": [
+          "Company onboarding"
+        ],
+        "summary": "List Invitations",
+        "operationId": "list_invitations_companies_invitations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvitationRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Invitations Companies Invitations Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Company onboarding"
+        ],
+        "summary": "Create Invitation",
+        "operationId": "create_invitation_companies_invitations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationRead"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Existing identical invitation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/companies/invitations/{invitation_id}/resend": {
+      "post": {
+        "tags": [
+          "Company onboarding"
+        ],
+        "summary": "Resend Invitation",
+        "operationId": "resend_invitation_companies_invitations__invitation_id__resend_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invitation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invitation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/activate": {
+      "post": {
+        "tags": [
+          "Company onboarding"
+        ],
+        "summary": "Activate",
+        "operationId": "activate_auth_activate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Devices",
+        "operationId": "list_devices_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Devices Devices Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Create Device",
+        "operationId": "create_device_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/devices/by-external-id/{external_device_id}": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Get Device By External Id",
+        "operationId": "get_device_by_external_id_devices_by_external_id__external_device_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "external_device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "External Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{device_id}": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Get Device",
+        "operationId": "get_device_devices__device_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{device_id}/external-id": {
+      "patch": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Assign External Device Id",
+        "operationId": "assign_external_device_id_devices__device_id__external_id_patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceExternalIdUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{device_id}/status": {
+      "patch": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Update Device Status",
+        "operationId": "update_device_status_devices__device_id__status_patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/observations": {
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Create Observation",
+        "operationId": "create_observation_observations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrafficObservationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrafficObservationRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/devices/{device_id}/observations": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Device Observations",
+        "operationId": "list_device_observations_devices__device_id__observations_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrafficObservationRead"
+                  },
+                  "title": "Response List Device Observations Devices  Device Id  Observations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Incidents",
+        "operationId": "list_incidents_incidents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Incidents Incidents Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Create Incident",
+        "operationId": "create_incident_incidents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/incidents/{incident_id}": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Get Incident",
+        "operationId": "get_incident_incidents__incident_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/status": {
+      "patch": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Update Incident Status",
+        "operationId": "update_incident_status_incidents__incident_id__status_patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncidentStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{device_id}/incidents": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Device Incidents",
+        "operationId": "list_device_incidents_devices__device_id__incidents_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IncidentRead"
+                  },
+                  "title": "Response List Device Incidents Devices  Device Id  Incidents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/detection-events": {
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Create Detection Event",
+        "operationId": "create_detection_event_detection_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetectionEventCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectionEventRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/incidents/{incident_id}/detection-events": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Incident Detection Events",
+        "operationId": "list_incident_detection_events_incidents__incident_id__detection_events_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DetectionEventRead"
+                  },
+                  "title": "Response List Incident Detection Events Incidents  Incident Id  Detection Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/detection-results": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Detection Results",
+        "operationId": "list_detection_results_detection_results_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Detection Integration"
+        ],
+        "summary": "Receive Detection Result",
+        "operationId": "receive_detection_result_detection_results_post",
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Company-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "title": "X-Company-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DetectionResultCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetectionResultResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Duplicate result confirmed"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Service scope denied"
+          },
+          "404": {
+            "description": "Device not found"
+          },
+          "409": {
+            "description": "Conflicting detection result"
+          },
+          "422": {
+            "description": "Invalid data"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/response-actions": {
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Create Response Action",
+        "operationId": "create_response_action_response_actions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseActionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseActionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/incidents/{incident_id}/response-actions": {
+      "get": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "List Incident Response Actions",
+        "operationId": "list_incident_response_actions_incidents__incident_id__response_actions_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResponseActionRead"
+                  },
+                  "title": "Response List Incident Response Actions Incidents  Incident Id  Response Actions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/response-actions/{action_id}/status": {
+      "patch": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Update Response Action Status",
+        "operationId": "update_response_action_status_response_actions__action_id__status_patch",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResponseActionStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseActionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/quarantine": {
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Request Quarantine",
+        "operationId": "request_quarantine_incidents__incident_id__quarantine_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseActionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/incidents/{incident_id}/recovery": {
+      "post": {
+        "tags": [
+          "Company"
+        ],
+        "summary": "Request Recovery",
+        "operationId": "request_recovery_incidents__incident_id__recovery_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseActionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service/device-profiles": {
+      "get": {
+        "tags": [
+          "Service Integration"
+        ],
+        "summary": "List Profiles",
+        "operationId": "list_profiles_service_device_profiles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceProfile"
+                  },
+                  "type": "array",
+                  "title": "Response List Profiles Service Device Profiles Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ]
+      }
+    },
+    "/service/devices/{external_device_id}/provisioning-result": {
+      "post": {
+        "tags": [
+          "Service Integration"
+        ],
+        "summary": "Provisioning Result",
+        "operationId": "provisioning_result_service_devices__external_device_id__provisioning_result_post",
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "external_device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "External Device Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProvisioningResult"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/service/controller/actions": {
+      "get": {
+        "tags": [
+          "Controller integration"
+        ],
+        "summary": "Controller Actions",
+        "operationId": "controller_actions_service_controller_actions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SignedCommand"
+                  },
+                  "type": "array",
+                  "title": "Response Controller Actions Service Controller Actions Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ]
+      }
+    },
+    "/response-actions/{action_id}/approval": {
+      "get": {
+        "tags": [
+          "Controller integration"
+        ],
+        "summary": "Read Approval",
+        "operationId": "read_approval_response_actions__action_id__approval_get",
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ControllerApproval"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AdminApproval"
+                    }
+                  ],
+                  "title": "Response Read Approval Response Actions  Action Id  Approval Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/response-actions/{action_id}/quarantine-result": {
+      "post": {
+        "tags": [
+          "Controller integration"
+        ],
+        "summary": "Quarantine Result",
+        "operationId": "quarantine_result_response_actions__action_id__quarantine_result_post",
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuarantineResult"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseActionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/response-actions/{action_id}/recovery-result": {
+      "post": {
+        "tags": [
+          "Controller integration"
+        ],
+        "summary": "Recovery Result",
+        "operationId": "recovery_result_response_actions__action_id__recovery_result_post",
+        "security": [
+          {
+            "ServiceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Action Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryResult"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseActionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActivateRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Token"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 12,
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "ActivateRequest"
+      },
+      "ActivateResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "Active",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ActivateResponse"
+      },
+      "AdminApproval": {
+        "properties": {
+          "action_id": {
+            "type": "integer",
+            "title": "Action Id"
+          },
+          "admin_id": {
+            "type": "integer",
+            "title": "Admin Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "approved_at": {
+            "type": "string",
+            "title": "Approved At"
+          },
+          "company_id": {
+            "type": "integer",
+            "title": "Company Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "Quarantine",
+              "Recovery"
+            ],
+            "title": "Action Type"
+          },
+          "approved_by": {
+            "type": "integer",
+            "title": "Approved By"
+          },
+          "approved": {
+            "type": "boolean",
+            "const": true,
+            "title": "Approved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_id",
+          "admin_id",
+          "username",
+          "approved_at",
+          "company_id",
+          "incident_id",
+          "action_type",
+          "approved_by",
+          "approved"
+        ],
+        "title": "AdminApproval"
+      },
+      "AdminProfile": {
+        "properties": {
+          "admin_id": {
+            "type": "integer",
+            "title": "Admin Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "company_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Id"
+          },
+          "company_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Code"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "admin_id",
+          "username",
+          "is_active",
+          "role",
+          "company_id"
+        ],
+        "title": "AdminProfile"
+      },
+      "Body_login_auth_login_post": {
+        "properties": {
+          "grant_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^password$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grant Type"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "title": "Password"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope",
+            "default": ""
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "format": "password",
+            "title": "Client Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Body_login_auth_login_post"
+      },
+      "ControllerApproval": {
+        "properties": {
+          "action_id": {
+            "type": "integer",
+            "title": "Action Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "company_id": {
+            "type": "integer",
+            "title": "Company Id"
+          },
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "Quarantine",
+              "Recovery"
+            ],
+            "title": "Action Type"
+          },
+          "risk_level": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Risk Level"
+          },
+          "approved_by": {
+            "type": "integer",
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "type": "string",
+            "title": "Approved At"
+          },
+          "approved": {
+            "type": "boolean",
+            "const": true,
+            "title": "Approved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_id",
+          "incident_id",
+          "company_id",
+          "device_id",
+          "action_type",
+          "risk_level",
+          "approved_by",
+          "approved_at",
+          "approved"
+        ],
+        "title": "ControllerApproval"
+      },
+      "DetectionEventCreate": {
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Device Id"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "detection_type": {
+            "type": "string",
+            "enum": [
+              "Flooding",
+              "Unauthorized Access",
+              "Anomaly"
+            ],
+            "title": "Detection Type"
+          },
+          "evidence": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Evidence"
+          },
+          "anomaly_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anomaly Score"
+          },
+          "detected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Detected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "detection_type",
+          "evidence",
+          "detected_at"
+        ],
+        "title": "DetectionEventCreate"
+      },
+      "DetectionEventRead": {
+        "properties": {
+          "event_id": {
+            "type": "integer",
+            "title": "Event Id"
+          },
+          "device_id": {
+            "type": "integer",
+            "title": "Device Id"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "detection_type": {
+            "type": "string",
+            "enum": [
+              "Flooding",
+              "Unauthorized Access",
+              "Anomaly"
+            ],
+            "title": "Detection Type"
+          },
+          "evidence": {
+            "type": "string",
+            "title": "Evidence"
+          },
+          "anomaly_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anomaly Score"
+          },
+          "detected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Detected At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "device_id",
+          "incident_id",
+          "detection_type",
+          "evidence",
+          "anomaly_score",
+          "detected_at"
+        ],
+        "title": "DetectionEventRead"
+      },
+      "DetectionEvidence": {
+        "properties": {
+          "message_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Message Count"
+          },
+          "message_rate": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Message Rate"
+          },
+          "flooding_threshold": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Flooding Threshold"
+          },
+          "unauthorized_attempts": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Unauthorized Attempts"
+          },
+          "unauthorized_threshold": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Unauthorized Threshold"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "message_count",
+          "message_rate",
+          "flooding_threshold",
+          "unauthorized_attempts",
+          "unauthorized_threshold"
+        ],
+        "title": "DetectionEvidence"
+      },
+      "DetectionResultCreate": {
+        "properties": {
+          "device_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "Device Id"
+          },
+          "window_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End"
+          },
+          "threat_detected": {
+            "type": "boolean",
+            "title": "Threat Detected"
+          },
+          "detected_attacks": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "flooding",
+                "unauthorized_access"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "title": "Detected Attacks"
+          },
+          "detection_method": {
+            "type": "string",
+            "enum": [
+              "none",
+              "rule_based",
+              "machine_learning",
+              "hybrid"
+            ],
+            "title": "Detection Method"
+          },
+          "rule_detected": {
+            "type": "boolean",
+            "title": "Rule Detected"
+          },
+          "ml_prediction": {
+            "type": "integer",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Ml Prediction"
+          },
+          "ml_detected": {
+            "type": "boolean",
+            "title": "Ml Detected"
+          },
+          "anomaly_score": {
+            "type": "number",
+            "title": "Anomaly Score"
+          },
+          "risk_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Risk Score"
+          },
+          "risk_level": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Risk Level"
+          },
+          "risk_factors": {
+            "$ref": "#/components/schemas/DetectionRiskFactors"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/DetectionEvidence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_id",
+          "window_start",
+          "window_end",
+          "threat_detected",
+          "detected_attacks",
+          "detection_method",
+          "rule_detected",
+          "ml_prediction",
+          "ml_detected",
+          "anomaly_score",
+          "risk_score",
+          "risk_level",
+          "risk_factors",
+          "evidence"
+        ],
+        "title": "DetectionResultCreate"
+      },
+      "DetectionResultResponse": {
+        "properties": {
+          "result_id": {
+            "type": "integer",
+            "title": "Result Id"
+          },
+          "device_id": {
+            "type": "integer",
+            "title": "Device Id"
+          },
+          "external_device_id": {
+            "type": "string",
+            "title": "External Device Id"
+          },
+          "observation_id": {
+            "type": "integer",
+            "title": "Observation Id"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "event_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Event Ids"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result_id",
+          "device_id",
+          "external_device_id",
+          "observation_id",
+          "incident_id",
+          "event_ids",
+          "duplicate"
+        ],
+        "title": "DetectionResultResponse"
+      },
+      "DetectionRiskFactors": {
+        "properties": {
+          "flooding": {
+            "type": "boolean",
+            "title": "Flooding"
+          },
+          "unauthorized_access": {
+            "type": "boolean",
+            "title": "Unauthorized Access"
+          },
+          "ml_anomaly": {
+            "type": "boolean",
+            "title": "Ml Anomaly"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "flooding",
+          "unauthorized_access",
+          "ml_anomaly"
+        ],
+        "title": "DetectionRiskFactors"
+      },
+      "DeviceCreate": {
+        "properties": {
+          "device_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Device Name"
+          },
+          "device_type": {
+            "type": "string",
+            "enum": [
+              "temperature",
+              "humidity",
+              "motion",
+              "door_lock",
+              "camera"
+            ],
+            "title": "Device Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "device_name",
+          "device_type"
+        ],
+        "title": "DeviceCreate"
+      },
+      "DeviceExternalIdUpdate": {
+        "properties": {
+          "external_device_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+            "title": "External Device Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "external_device_id"
+        ],
+        "title": "DeviceExternalIdUpdate"
+      },
+      "DeviceProfile": {
+        "properties": {
+          "company_id": {
+            "type": "integer",
+            "title": "Company Id"
+          },
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "device_type": {
+            "type": "string",
+            "title": "Device Type"
+          },
+          "publish_interval_seconds": {
+            "type": "integer",
+            "title": "Publish Interval Seconds"
+          },
+          "max_extra_events_per_window": {
+            "type": "integer",
+            "title": "Max Extra Events Per Window"
+          },
+          "provisioning_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Ready",
+              "Failed"
+            ],
+            "title": "Provisioning Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company_id",
+          "device_id",
+          "device_type",
+          "publish_interval_seconds",
+          "max_extra_events_per_window",
+          "provisioning_status"
+        ],
+        "title": "DeviceProfile"
+      },
+      "DeviceRead": {
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "title": "Device Id"
+          },
+          "company_id": {
+            "type": "integer",
+            "title": "Company Id"
+          },
+          "device_name": {
+            "type": "string",
+            "title": "Device Name"
+          },
+          "device_type": {
+            "type": "string",
+            "title": "Device Type"
+          },
+          "external_device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Device Id"
+          },
+          "security_status": {
+            "type": "string",
+            "enum": [
+              "Normal",
+              "Alert",
+              "Quarantined"
+            ],
+            "title": "Security Status"
+          },
+          "provisioning_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Ready",
+              "Failed"
+            ],
+            "title": "Provisioning Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "company_id",
+          "device_name",
+          "device_type",
+          "security_status",
+          "provisioning_status"
+        ],
+        "title": "DeviceRead"
+      },
+      "DeviceStatusUpdate": {
+        "properties": {
+          "security_status": {
+            "type": "string",
+            "enum": [
+              "Normal",
+              "Alert",
+              "Quarantined"
+            ],
+            "title": "Security Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "security_status"
+        ],
+        "title": "DeviceStatusUpdate"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "IncidentCreate": {
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Device Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Severity"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "severity"
+        ],
+        "title": "IncidentCreate"
+      },
+      "IncidentRead": {
+        "properties": {
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "device_id": {
+            "type": "integer",
+            "title": "Device Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Severity"
+          },
+          "legacy_severity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacy Severity"
+          },
+          "incident_status": {
+            "type": "string",
+            "enum": [
+              "Open",
+              "Contained",
+              "Resolved"
+            ],
+            "title": "Incident Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "device_id",
+          "severity",
+          "incident_status",
+          "created_at",
+          "summary"
+        ],
+        "title": "IncidentRead"
+      },
+      "IncidentStatusUpdate": {
+        "properties": {
+          "incident_status": {
+            "type": "string",
+            "enum": [
+              "Open",
+              "Contained",
+              "Resolved"
+            ],
+            "title": "Incident Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_status"
+        ],
+        "title": "IncidentStatusUpdate"
+      },
+      "InvitationCreate": {
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Company Name"
+          },
+          "admin_email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Admin Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_name",
+          "admin_email"
+        ],
+        "title": "InvitationCreate"
+      },
+      "InvitationRead": {
+        "properties": {
+          "invitation_id": {
+            "type": "integer",
+            "title": "Invitation Id"
+          },
+          "company_id": {
+            "type": "integer",
+            "title": "Company Id"
+          },
+          "company_name": {
+            "type": "string",
+            "title": "Company Name"
+          },
+          "admin_email": {
+            "type": "string",
+            "title": "Admin Email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Active",
+              "Expired",
+              "Revoked"
+            ],
+            "title": "Status"
+          },
+          "delivery_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Sent",
+              "Failed"
+            ],
+            "title": "Delivery Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invitation_id",
+          "company_id",
+          "company_name",
+          "admin_email",
+          "status",
+          "delivery_status"
+        ],
+        "title": "InvitationRead"
+      },
+      "ProvisioningResult": {
+        "properties": {
+          "company_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Company Id"
+          },
+          "provisioning_status": {
+            "type": "string",
+            "enum": [
+              "Ready",
+              "Failed"
+            ],
+            "title": "Provisioning Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "company_id",
+          "provisioning_status"
+        ],
+        "title": "ProvisioningResult"
+      },
+      "QuarantineResult": {
+        "properties": {
+          "action_status": {
+            "type": "string",
+            "enum": [
+              "Success",
+              "Failed"
+            ],
+            "title": "Action Status"
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Verified",
+              "Failed"
+            ],
+            "title": "Verification Status"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action_status",
+          "verification_status"
+        ],
+        "title": "QuarantineResult"
+      },
+      "RecoveryRequest": {
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "title": "Approved"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "approved"
+        ],
+        "title": "RecoveryRequest"
+      },
+      "RecoveryResult": {
+        "properties": {
+          "action_status": {
+            "type": "string",
+            "enum": [
+              "Success",
+              "Failed"
+            ],
+            "title": "Action Status"
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Verified",
+              "Failed"
+            ],
+            "title": "Verification Status"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action_status",
+          "verification_status"
+        ],
+        "title": "RecoveryResult"
+      },
+      "ResponseActionCreate": {
+        "properties": {
+          "incident_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Incident Id"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "Quarantine",
+              "Recovery"
+            ],
+            "title": "Action Type"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "action_type"
+        ],
+        "title": "ResponseActionCreate"
+      },
+      "ResponseActionRead": {
+        "properties": {
+          "action_id": {
+            "type": "integer",
+            "title": "Action Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "Quarantine",
+              "Recovery"
+            ],
+            "title": "Action Type"
+          },
+          "action_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Success",
+              "Failed"
+            ],
+            "title": "Action Status"
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Verified",
+              "Failed"
+            ],
+            "title": "Verification Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_id",
+          "incident_id",
+          "action_type",
+          "action_status",
+          "verification_status",
+          "created_at",
+          "details"
+        ],
+        "title": "ResponseActionRead"
+      },
+      "ResponseActionStatusUpdate": {
+        "properties": {
+          "action_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Success",
+              "Failed"
+            ],
+            "title": "Action Status"
+          },
+          "verification_status": {
+            "type": "string",
+            "enum": [
+              "Pending",
+              "Verified",
+              "Failed"
+            ],
+            "title": "Verification Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_status",
+          "verification_status"
+        ],
+        "title": "ResponseActionStatusUpdate"
+      },
+      "SignedCommand": {
+        "properties": {
+          "action_id": {
+            "type": "integer",
+            "title": "Action Id"
+          },
+          "incident_id": {
+            "type": "integer",
+            "title": "Incident Id"
+          },
+          "company_id": {
+            "type": "integer",
+            "title": "Company Id"
+          },
+          "device_id": {
+            "type": "string",
+            "title": "Device Id"
+          },
+          "action_type": {
+            "type": "string",
+            "enum": [
+              "Quarantine",
+              "Recovery"
+            ],
+            "title": "Action Type"
+          },
+          "risk_level": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Risk Level"
+          },
+          "approved_by": {
+            "type": "integer",
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "type": "string",
+            "title": "Approved At"
+          },
+          "command_token": {
+            "type": "string",
+            "title": "Command Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_id",
+          "incident_id",
+          "company_id",
+          "device_id",
+          "action_type",
+          "risk_level",
+          "approved_by",
+          "approved_at",
+          "command_token"
+        ],
+        "title": "SignedCommand"
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type"
+        ],
+        "title": "TokenResponse"
+      },
+      "TrafficObservationCreate": {
+        "properties": {
+          "device_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Device Id"
+          },
+          "window_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End"
+          },
+          "message_count": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Message Count"
+          },
+          "traffic_features": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Features"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_id",
+          "window_start",
+          "window_end",
+          "message_count"
+        ],
+        "title": "TrafficObservationCreate"
+      },
+      "TrafficObservationRead": {
+        "properties": {
+          "observation_id": {
+            "type": "integer",
+            "title": "Observation Id"
+          },
+          "device_id": {
+            "type": "integer",
+            "title": "Device Id"
+          },
+          "window_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End"
+          },
+          "message_count": {
+            "type": "integer",
+            "title": "Message Count"
+          },
+          "message_rate": {
+            "type": "number",
+            "title": "Message Rate"
+          },
+          "traffic_features": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traffic Features"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation_id",
+          "device_id",
+          "window_start",
+          "window_end",
+          "message_count",
+          "message_rate",
+          "traffic_features"
+        ],
+        "title": "TrafficObservationRead"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "OAuth2PasswordBearer": {
+        "type": "oauth2",
+        "flows": {
+          "password": {
+            "scopes": {},
+            "tokenUrl": "auth/login"
+          }
+        }
+      },
+      "ServiceBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

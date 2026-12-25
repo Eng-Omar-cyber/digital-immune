@@ -5,27 +5,20 @@ from datetime import datetime
 
 
 class DeviceCreate(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
-
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     device_name: str = Field(min_length=1, max_length=100)
-    device_type: str = Field(min_length=1, max_length=50)
-
-    external_device_id: str | None = Field(
-        default=None,
-        min_length=1,
-        max_length=100,
-        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
-    )
+    device_type: Literal["temperature", "humidity", "motion", "door_lock", "camera"]
 
 
 class DeviceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     device_id: int
+    company_id: int
     device_name: str
     device_type: str
     external_device_id: str | None = None
     security_status: Literal["Normal", "Alert", "Quarantined"]
+    provisioning_status: Literal["Pending", "Ready", "Failed"]
 
 
 class DeviceExternalIdUpdate(BaseModel):
@@ -81,7 +74,7 @@ class IncidentCreate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     device_id: int = Field(gt=0)
-    severity: Literal["Low", "Medium", "High"]
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
     summary: str | None = Field(default=None, max_length=2000)
 
 
@@ -90,7 +83,8 @@ class IncidentRead(BaseModel):
 
     incident_id: int
     device_id: int
-    severity: Literal["Low", "Medium", "High"]
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    legacy_severity: str | None = None
     incident_status: Literal["Open", "Contained", "Resolved"]
     created_at: datetime
     summary: str | None
@@ -184,7 +178,7 @@ class ResponseActionStatusUpdate(BaseModel):
 # Quarantine Management Schemas
 
 class QuarantineResult(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     action_status: Literal["Success", "Failed"]
     verification_status: Literal["Pending", "Verified", "Failed"]
@@ -206,14 +200,14 @@ class QuarantineResult(BaseModel):
 # Recovery Management Schemas
 
 class RecoveryRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     approved: bool = Field(strict=True)
     details: str | None = Field(default=None, max_length=2000)
 
 
 class RecoveryResult(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     action_status: Literal["Success", "Failed"]
     verification_status: Literal["Pending", "Verified", "Failed"]
@@ -468,6 +462,11 @@ class DetectionResultCreate(BaseModel):
             raise ValueError(
                 "Risk level does not match risk score"
             )
+
+        # A threat with LOW (or a normal window with non-LOW) contradicts MT-1.
+        # Individual risk weights remain the detector's responsibility.
+        if self.threat_detected == (self.risk_level == "LOW"):
+            raise ValueError("Inconsistent threat and risk level")
 
         # Validate message rate
 

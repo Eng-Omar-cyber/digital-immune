@@ -1,51 +1,40 @@
 {
-  "backend": {
-    "base_url": "http://127.0.0.1:8000",
-    "detection_endpoint": "/detection-results",
-    "http_method": "POST",
-    "content_type": "application/json",
-    "timeout_seconds": 10
+  "base_url": "http://127.0.0.1:8000",
+  "detection_endpoint": "/detection-results",
+  "device_profiles_endpoint": "/service/device-profiles",
+  "provisioning_result_template": "/service/devices/{external_device_id}/provisioning-result",
+  "controller_actions_endpoint": "/service/controller/actions",
+  "company_header": "X-Company-ID",
+  "timeout_seconds": 10,
+  "retry_delay_seconds_min": 5,
+  "retry_delay_seconds_max": 60,
+  "environment_example": {
+    "DIGITAL_IMMUNE_DB_MODE": "integration",
+    "DIGITAL_IMMUNE_JWT_SECRET": "<GENERATE_SEPARATE_RANDOM_SECRET>",
+    "DIGITAL_IMMUNE_DETECTION_TOKEN": "<DETECTION_SERVICE_TOKEN>",
+    "DIGITAL_IMMUNE_DETECTION_COMPANY_IDS": "*",
+    "DIGITAL_IMMUNE_PROVISIONING_TOKEN": "<PROVISIONING_SERVICE_TOKEN>",
+    "DIGITAL_IMMUNE_PROVISIONING_COMPANY_IDS": "*",
+    "DIGITAL_IMMUNE_CONTROLLER_TOKEN": "<CONTROLLER_SERVICE_TOKEN>",
+    "DIGITAL_IMMUNE_CONTROLLER_COMPANY_IDS": "*",
+    "DIGITAL_IMMUNE_PUBLIC_ORIGIN": "http://127.0.0.1:8000",
+    "DIGITAL_IMMUNE_INVITATION_TTL_HOURS": "24",
+    "DIGITAL_IMMUNE_SMTP_HOST": "<SMTP_HOST>",
+    "DIGITAL_IMMUNE_SMTP_PORT": "587",
+    "DIGITAL_IMMUNE_SMTP_SECURITY": "starttls",
+    "DIGITAL_IMMUNE_SMTP_FROM": "<AUTHORIZED_SENDER_EMAIL>",
+    "DIGITAL_IMMUNE_SMTP_USERNAME": "<SMTP_USERNAME_IF_REQUIRED>",
+    "DIGITAL_IMMUNE_SMTP_PASSWORD": "<SMTP_PASSWORD_IF_REQUIRED>",
+    "DIGITAL_IMMUNE_CONTROLLER_PRIVATE_KEY_FILE": "<PRIVATE_PEM_PATH_OUTSIDE_REPO>",
+    "DIGITAL_IMMUNE_CONTROLLER_COMMAND_TTL_SECONDS": "120"
   },
-  "authentication": {
-    "type": "Bearer",
-    "header_name": "Authorization",
-    "token_environment_variable": "DIGITAL_IMMUNE_DETECTION_TOKEN"
-  },
-  "retry": {
-    "enabled": true,
-    "persistent_queue": true,
-    "initial_delay_seconds": 5,
-    "max_delay_seconds": 60,
-    "retry_on_connection_error": true,
-    "retryable_status_codes": [
-      500,
-      502,
-      503,
-      504
-    ],
-    "success_status_codes": [
-      200,
-      201
-    ],
-    "non_retryable_status_codes": [
-      401,
-      404,
-      409,
-      422
-    ]
-  },
-  "integration": {
-    "database_mode": "integration",
-    "send_normal_results": true,
-    "monitoring_window_seconds": 10,
-    "timezone": "UTC",
-    "results_per_request": 1
-  },
-  "devices": [
-    "sensor-01",
-    "sensor-02",
-    "sensor-03",
-    "door-lock-01",
-    "camera-01"
-  ]
+  "notes": "Placeholders only, no actual credentials. Windows backend host: real Gmail SMTP and invitation activation API verified, service endpoints each returned 200 with actual host configuration. Controller signing was tested locally with temporary keys; actual Awn Controller MQTT integration pending. The shell uses 18 locally encrypted settings outside Git, never shared. Trusted central services may use explicit '*' and restricted services must use allowed company IDs. Use the configured reachable HTTPS origin across machines.",
+  "invitation_create_endpoint": "/companies/invitations",
+  "invitation_list_endpoint": "/companies/invitations",
+  "invitation_resend_template": "/companies/invitations/{invitation_id}/resend",
+  "activation_endpoint": "/auth/activate",
+  "activation_page": "/dashboard/activate.html",
+  "controller_approval_template": "/response-actions/{action_id}/approval",
+  "quarantine_result_template": "/response-actions/{action_id}/quarantine-result",
+  "recovery_result_template": "/response-actions/{action_id}/recovery-result"
 }

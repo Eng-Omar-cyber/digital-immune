@@ -8,6 +8,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Header,
     Response,
 )
 
@@ -21,7 +22,10 @@ from detection_service_auth import (
     get_detection_service,
 )
 
+from service_auth import require_company
+
 from models import (
+    Company,
     IoTDevice,
     TrafficObservation,
     SecurityIncident,
@@ -124,6 +128,7 @@ def find_related_incident(
     responses={
         200: {"description": "Duplicate result confirmed"},
         401: {"description": "Unauthorized"},
+        403: {"description": "Service scope denied"},
         404: {"description": "Device not found"},
         409: {"description": "Conflicting detection result"},
         422: {"description": "Invalid data"},
@@ -134,7 +139,10 @@ def receive_detection_result(
     detection: DetectionResultCreate,
     response: Response,
     db: DatabaseSession,
+    company_id: Annotated[int, Header(alias="X-Company-ID", gt=0)],
+    service: Annotated[tuple, Depends(get_detection_service)],
 ):
+    require_company(service, company_id)
     # Restrict initial integration to the test database
 
     if DATABASE_MODE != "integration":
@@ -169,9 +177,10 @@ def receive_detection_result(
         # Resolve the external device ID
 
         device = db.scalar(
-            select(IoTDevice).where(
-                IoTDevice.external_device_id
-                == detection.device_id
+            select(IoTDevice).join(Company, Company.company_id == IoTDevice.company_id).where(
+                IoTDevice.external_device_id == detection.device_id,
+                IoTDevice.company_id == company_id,
+                Company.is_active.is_(True),
             )
         )
 
@@ -181,12 +190,16 @@ def receive_detection_result(
                 "External device ID not registered",
             )
 
+        if device.provisioning_status != "Ready":
+            raise HTTPException(503, "Device provisioning is not ready")
+
         # Duplicate detection
 
         existing = db.scalar(
             select(DetectionResult).where(
                 DetectionResult.device_id
                 == device.device_id,
+                DetectionResult.company_id == company_id,
 
                 DetectionResult.window_start == start,
                 DetectionResult.window_end == end,
@@ -217,6 +230,7 @@ def receive_detection_result(
         # Store traffic observation
 
         observation = TrafficObservation(
+            company_id=company_id,
             device_id=device.device_id,
             window_start=start,
             window_end=end,
@@ -236,17 +250,7 @@ def receive_detection_result(
 
         if detection.threat_detected:
 
-            severity_mapping = {
-                "LOW": "Low",
-                "MEDIUM": "Medium",
-                "HIGH": "High",
-                "CRITICAL": "High",
-            }
-
-            severity = severity_mapping[
-                detection.risk_level
-            ]
-
+            severity = detection.risk_level
             incident = find_related_incident(
                 db,
                 device.device_id,
@@ -256,6 +260,7 @@ def receive_detection_result(
             if incident is None:
 
                 incident = SecurityIncident(
+                    company_id=company_id,
                     device_id=device.device_id,
                     severity=severity,
                     incident_status="Open",
@@ -273,9 +278,10 @@ def receive_detection_result(
 
             else:
                 severity_order = {
-                    "Low": 1,
-                    "Medium": 2,
-                    "High": 3,
+                    "LOW": 1,
+                    "MEDIUM": 2,
+                    "HIGH": 3,
+                    "CRITICAL": 4,
                 }
 
                 if (
@@ -292,6 +298,7 @@ def receive_detection_result(
         # Store the complete detection result
 
         result = DetectionResult(
+            company_id=company_id,
             device_id=device.device_id,
 
             observation_id=observation.observation_id,
@@ -337,6 +344,7 @@ def receive_detection_result(
             for detection_type in detection_types:
 
                 event = DetectionEvent(
+                    company_id=company_id,
                     device_id=device.device_id,
                     incident_id=incident.incident_id,
                     detection_type=detection_type,
@@ -350,6 +358,8 @@ def receive_detection_result(
 
                 db.add(
                     DetectionResultEvent(
+                        company_id=company_id,
+                        device_id=device.device_id,
                         result_id=result.result_id,
                         event_id=event.event_id,
                     )
