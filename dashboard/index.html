@@ -1,216 +1,183 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Digital Immunity Dashboard</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=mt1-7">
 </head>
 <body>
-
     <header>
         <h1>Digital Immunity System</h1>
         <p>IoT Security Monitoring Dashboard</p>
-
         <div id="admin-bar" hidden>
             <span id="admin-name"></span>
-            <button id="logout-button" type="button">
-                Logout
-            </button>
+            <button id="logout-button" type="button">Logout</button>
         </div>
     </header>
 
-    <!-- Admin Login -->
+    <!-- Login -->
     <div id="login-container">
         <div class="login-card">
-
             <h2>Admin Login</h2>
-            <p>Sign in to access the security dashboard</p>
-
+            <p>Sign in to access your dashboard</p>
             <form id="login-form">
-
-                <label for="username">Username</label>
+                <label for="username">Email</label>
                 <input
-                    type="text"
+                    type="email"
                     id="username"
-                    name="username"
                     autocomplete="username"
+                    maxlength="254"
                     required
                 >
-
                 <label for="password">Password</label>
                 <input
                     type="password"
                     id="password"
-                    name="password"
                     autocomplete="current-password"
+                    maxlength="128"
                     required
                 >
-
-                <button id="login-button" type="submit">
-                    Login
-                </button>
-
+                <button id="login-button" type="submit">Login</button>
                 <p id="login-error" role="alert" hidden></p>
-
             </form>
-
         </div>
     </div>
 
-    <!-- Security Dashboard -->
-    <main id="dashboard" hidden>
+    <!-- Platform Operator Dashboard -->
+    <main id="operator-dashboard" hidden>
+        <section>
+            <div class="section-header">
+                <h2>Company Invitations</h2>
+                <button id="refresh-invitations" type="button">
+                    Refresh
+                </button>
+            </div>
+            <div class="invitation-form-container">
+                <h3>Invite New Company</h3>
+                <form id="invitation-form">
+                    <label for="company-name">Company Name</label>
+                    <input
+                        type="text"
+                        id="company-name"
+                        maxlength="150"
+                        required
+                    >
+                    <label for="admin-email">Admin Email</label>
+                    <input
+                        type="email"
+                        id="admin-email"
+                        maxlength="254"
+                        required
+                    >
+                    <button id="invite-button" type="submit">
+                        Send Invitation
+                    </button>
+                </form>
+            </div>
+            <p id="invitation-message" role="status" hidden></p>
+            <div id="invitation-list"></div>
+        </section>
+    </main>
 
+    <!-- Company Admin Dashboard -->
+    <main id="dashboard" hidden>
         <section id="overview">
             <h2>System Overview</h2>
         </section>
-
-        <!-- Device Management -->
         <section id="device-management">
-
             <div class="section-header">
                 <h2>IoT Devices</h2>
-
                 <button id="add-device-button" type="button">
                     + Add Device
                 </button>
             </div>
-
-            <!-- Device Registration -->
             <div id="device-form-container" hidden>
-
                 <h3>Register New Device</h3>
-
                 <form id="device-form">
-
                     <label for="device-name">Device Name</label>
                     <input
                         type="text"
                         id="device-name"
-                        name="device_name"
+                        maxlength="100"
                         placeholder="Smart Camera"
-                        maxlength="100"
                         required
                     >
-
                     <label for="device-type">Device Type</label>
-                    <input
-                        type="text"
-                        id="device-type"
-                        name="device_type"
-                        placeholder="Camera"
-                        maxlength="50"
-                        required
-                    >
-
-                    <label for="external-device-id">
-                        External Device ID
-                    </label>
-                    <input
-                        type="text"
-                        id="external-device-id"
-                        name="external_device_id"
-                        placeholder="camera-01"
-                        maxlength="100"
-                        pattern="[A-Za-z0-9][A-Za-z0-9._:\-]*"
-                        required
-                    >
-
+                    <select id="device-type" required>
+                        <option value="">Select device type</option>
+                        <option value="temperature">
+                            Temperature Sensor
+                        </option>
+                        <option value="humidity">
+                            Humidity Sensor
+                        </option>
+                        <option value="motion">
+                            Motion Sensor
+                        </option>
+                        <option value="door_lock">
+                            Smart Door Lock
+                        </option>
+                        <option value="camera">
+                            Smart Camera
+                        </option>
+                    </select>
+                    <p class="muted">
+                        External Device ID is generated automatically.
+                    </p>
                     <div class="form-actions">
-
                         <button id="register-device-button" type="submit">
                             Register Device
                         </button>
-
                         <button id="cancel-device-button" type="button">
                             Cancel
                         </button>
-
                     </div>
-
                 </form>
-
             </div>
-
-<!-- Assign External Device ID -->
-<div id="assign-id-container" hidden>
-
-    <h3>Assign External Device ID</h3>
-
-    <p id="assign-device-info"></p>
-
-    <form id="assign-id-form">
-
-        <label for="assign-external-id">
-            External Device ID
-        </label>
-
-        <input
-            type="text"
-            id="assign-external-id"
-            name="external_device_id"
-            placeholder="sensor-02"
-            maxlength="100"
-            pattern="[A-Za-z0-9][A-Za-z0-9._:\-]*"
-            required
-        >
-
-        <div class="form-actions">
-
-            <button id="save-external-id-button" type="submit">
-                Assign ID
-            </button>
-
-            <button id="cancel-assign-id-button" type="button">
-                Cancel
-            </button>
-
-        </div>
-
-    </form>
-
-</div>
-
-            <p id="device-message" role="status" aria-live="polite" hidden></p>
-
-            <!-- Search and Filter -->
+            <p id="device-message" role="status" hidden></p>
             <div class="device-toolbar">
-
                 <input
                     type="search"
                     id="device-search"
                     placeholder="Search by name or external ID..."
                     aria-label="Search devices"
                 >
-
-                <select id="device-status-filter" aria-label="Filter by security status">
-
+                <select
+                    id="device-status-filter"
+                    aria-label="Filter by security status"
+                >
                     <option value="All">All Statuses</option>
                     <option value="Normal">Normal</option>
                     <option value="Alert">Alert</option>
                     <option value="Quarantined">Quarantined</option>
-
                 </select>
-
             </div>
-
-            <!-- Automatically Updated Device Table -->
             <div id="devices"></div>
-
         </section>
-
         <section id="metrics">
             <h2>Communication Metrics</h2>
         </section>
-
         <section id="incidents">
             <h2>Security Incidents</h2>
         </section>
-
+        <section id="detection-results">
+            <h2>Detection Results</h2>
+        </section>
+        <section id="incident-details" hidden>
+            <div class="section-header">
+                <h2>Incident Details</h2>
+                <button id="close-incident-details" type="button">
+                    Close
+                </button>
+            </div>
+            <p id="incident-detail-message"
+               role="status"
+               aria-live="polite"
+               hidden></p>
+            <div id="incident-detail-content"></div>
+        </section>
     </main>
-
-    <script src="script.js"></script>
-
+    <script src="script.js?v=mt1-7"></script>
 </body>
 </html>

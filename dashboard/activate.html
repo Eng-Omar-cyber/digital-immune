@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>Activate Account | Digital Immunity</title>
+    <link rel="stylesheet" href="style.css?v=mt1-7">
+    <script src="activate.js?v=mt1-7" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Digital Immunity System</h1>
+        <p>Company Account Activation</p>
+    </header>
+    <div id="login-container">
+        <div class="login-card">
+            <h2>Activate Your Account</h2>
+            <p>Set a password to access your company dashboard.</p>
+            <form id="activation-form" hidden>
+                <label for="new-password">New Password</label>
+                <input
+                    type="password"
+                    id="new-password"
+                    autocomplete="new-password"
+                    minlength="12"
+                    maxlength="128"
+                    required
+                >
+                <label for="confirm-password">
+                    Confirm Password
+                </label>
+                <input
+                    type="password"
+                    id="confirm-password"
+                    autocomplete="new-password"
+                    minlength="12"
+                    maxlength="128"
+                    required
+                >
+                <p class="muted">
+                    Password must contain 12–128 characters.
+                </p>
+                <button id="activate-button" type="submit">
+                    Activate Account
+                </button>
+            </form>
+            <p id="activation-message"
+               role="status"
+               aria-live="polite"
+               hidden></p>
+            <a class="login-link" href="/dashboard/">
+                Back to Login
+            </a>
+        </div>
+    </div>
+</body>
+</html>
