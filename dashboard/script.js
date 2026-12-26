@@ -1,6 +1,6 @@
 // Application State
 const $ = id => document.getElementById(id);
-let accessToken = null;
+let csrfToken = null;
 let currentAdmin = null;
 let sessionVersion = 0;
 let refreshTimer = null;
@@ -15,13 +15,13 @@ let invitationBusy = false;
 
 function hasRole(role) {
     return Boolean(
-        accessToken && currentAdmin?.role === role
+        csrfToken && currentAdmin?.role === role
     );
 }
 
 function isCurrentSession(version) {
     return Boolean(
-        accessToken && sessionVersion === version
+        csrfToken && sessionVersion === version
     );
 }
 
@@ -30,8 +30,8 @@ function isCurrentSession(version) {
 async function fetchData(endpoint, options = {}) {
     const version = sessionVersion;
     const headers = new Headers(options.headers || {});
-    if (accessToken) {
-        headers.set("Authorization", `Bearer ${accessToken}`);
+    if (csrfToken) {
+        headers.set("X-CSRF-Token", csrfToken);
     }
     // Bound read requests so a stalled connection cannot stop polling forever.
     const signal = !options.method && typeof AbortSignal !== "undefined"
@@ -40,6 +40,8 @@ async function fetchData(endpoint, options = {}) {
     const response = await fetch(endpoint, {
         signal,
         ...options,
+        credentials: "same-origin",
+        redirect: "error",
         headers,
         cache: "no-store"
     });
@@ -48,14 +50,14 @@ async function fetchData(endpoint, options = {}) {
         $("lab-note").hidden = !simulatedMailbox;
     }
     const data = await response.json().catch(() => null);
-    if (response.ok && data === null) {
+    if (response.ok && response.status !== 204 && data === null) {
         throw new Error("Invalid or incomplete server response.");
     }
     if (version !== sessionVersion) {
         throw new Error("Session changed");
     }
-    if (response.status === 401 && endpoint !== "/auth/login") {
-        logout("Session expired. Please log in again.");
+    if (response.status === 401 && endpoint !== "/auth/session") {
+        resetView("Session expired. Please log in again.");
         throw new Error("Unauthorized");
     }
     if (response.status === 403) {
@@ -76,6 +78,10 @@ async function fetchData(endpoint, options = {}) {
                 : `HTTP Error: ${response.status}`
         );
     }
+    if (endpoint === "/auth/me") {
+        csrfToken = response.headers.get("X-CSRF-Token");
+        if (!csrfToken) throw new Error("Missing session protection.");
+    }
     return data;
 }
 
@@ -94,40 +100,45 @@ async function login(event) {
         const formData = new URLSearchParams();
         formData.set("username", $("username").value.trim());
         formData.set("password", $("password").value);
-        const result = await fetchData("/auth/login", {
+        const result = await fetchData("/auth/session", {
             method: "POST",
             headers: {
+                "X-DIS-Dashboard": "1",
                 "Content-Type":
                     "application/x-www-form-urlencoded"
             },
             body: formData
         });
-        if (!result?.access_token) {
+        if (!result?.csrf_token) {
             throw new Error("Invalid authentication response.");
         }
-        accessToken = result.access_token;
-        const admin = await fetchData("/auth/me");
-        const validOperator =
-            admin?.role === "platform_operator" &&
-            admin.company_id === null;
-        const validCompanyAdmin =
-            admin?.role === "company_admin" &&
-            Number.isInteger(admin.company_id);
-        if (
-            admin?.is_active !== true ||
-            (!validOperator && !validCompanyAdmin)
-        ) {
-            throw new Error("Unsupported account permissions.");
-        }
-        currentAdmin = admin;
-        $("password").value = "";
-        showDashboard();
+        csrfToken = result.csrf_token;
+        await loadProfile();
     } catch (error) {
-        logout(error.message);
+        resetView(error.message);
     } finally {
         button.disabled = false;
         button.textContent = "Login";
     }
+}
+
+async function loadProfile() {
+    const admin = await fetchData("/auth/me");
+    const validOperator =
+        admin?.role === "platform_operator" &&
+        admin.company_id === null;
+    const validCompanyAdmin =
+        admin?.role === "company_admin" &&
+        Number.isInteger(admin.company_id);
+    if (
+        admin?.is_active !== true ||
+        (!validOperator && !validCompanyAdmin)
+    ) {
+        throw new Error("Unsupported account permissions.");
+    }
+    currentAdmin = admin;
+    $("password").value = "";
+    showDashboard();
 }
 
 // Role-Based Dashboard
@@ -149,14 +160,14 @@ function showDashboard() {
             `${currentAdmin.company_name || "Company"}`;
         loadDashboard();
     } else {
-        logout("Access denied.");
+        resetView("Access denied.");
     }
 }
 
 // Logout
 
-function logout(message = "") {
-    accessToken = null;
+function resetView(message = "") {
+    csrfToken = null;
     currentAdmin = null;
     sessionVersion++;
     clearTimeout(refreshTimer);
@@ -1352,7 +1363,7 @@ $("close-incident-details").addEventListener(
     closeIncidentDetails
 );
 $("login-form").addEventListener("submit", login);
-$("logout-button").addEventListener("click", () => logout());
+$("logout-button").addEventListener("click", signOut);
 $("invitation-form").addEventListener("submit", createInvitation);
 $("refresh-invitations").addEventListener("click", refreshInvitations);
 $("add-device-button").addEventListener("click", openDeviceForm);
@@ -1361,5 +1372,32 @@ $("device-form").addEventListener("submit", registerDevice);
 $("device-search").addEventListener("input", updateDeviceTable);
 $("device-status-filter").addEventListener("change", updateDeviceTable);
 
-// Initial State
-logout();
+async function signOut() {
+    const button = $("logout-button");
+    button.disabled = true;
+    try {
+        await fetchData("/auth/logout", {method: "POST"});
+        resetView();
+    } catch (error) {
+        if (currentAdmin) {
+            window.alert("Logout not confirmed. Check your connection and try again.");
+        }
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function restoreSession() {
+    resetView();
+    $("login-container").hidden = true;
+    try {
+        await loadProfile();
+    } catch (error) {
+        resetView(error.message === "Unauthorized" ? "" : "Unable to restore session. Reload to retry.");
+    }
+}
+
+window.addEventListener("pageshow", event => {
+    if (event.persisted) restoreSession();
+});
+restoreSession();
