@@ -6,6 +6,8 @@ let sessionVersion = 0;
 let refreshTimer = null;
 let loadingSession = null;
 let cachedDevices = [];
+let cachedIncidents = [];
+let simulatedMailbox = false;
 let registeringDevice = false;
 let invitationBusy = false;
 
@@ -31,12 +33,24 @@ async function fetchData(endpoint, options = {}) {
     if (accessToken) {
         headers.set("Authorization", `Bearer ${accessToken}`);
     }
+    // Bound read requests so a stalled connection cannot stop polling forever.
+    const signal = !options.method && typeof AbortSignal !== "undefined"
+        ? AbortSignal.timeout?.(15000)
+        : undefined;
     const response = await fetch(endpoint, {
+        signal,
         ...options,
         headers,
         cache: "no-store"
     });
+    if (endpoint === "/auth/me" && version === sessionVersion) {
+        simulatedMailbox = response.headers.get("X-DIS-Lab") === "temporary";
+        $("lab-note").hidden = !simulatedMailbox;
+    }
     const data = await response.json().catch(() => null);
+    if (response.ok && data === null) {
+        throw new Error("Invalid or incomplete server response.");
+    }
     if (version !== sessionVersion) {
         throw new Error("Session changed");
     }
@@ -149,6 +163,9 @@ function logout(message = "") {
     refreshTimer = null;
     loadingSession = null;
     cachedDevices = [];
+    cachedIncidents = [];
+    simulatedMailbox = false;
+    $("lab-note").hidden = true;
     registeringDevice = false;
     invitationBusy = false;
     $("dashboard").hidden = true;
@@ -296,7 +313,7 @@ function renderInvitations(invitations) {
             invitation.company_name,
             invitation.admin_email,
             statusLabel(invitation.status),
-            statusLabel(invitation.delivery_status),
+            statusLabel(simulatedMailbox && invitation.delivery_status === "Sent" ? "Simulated" : invitation.delivery_status),
             action
         ];
     });
@@ -359,7 +376,9 @@ function refreshInvitations() {
 function showInvitationResult(invitation) {
     let message;
     if (invitation.delivery_status === "Sent") {
-        message = "Invitation email accepted by the mail server.";
+        message = simulatedMailbox
+            ? "Lab only. The activation link is in the launcher window. No email was sent."
+            : "Invitation email accepted by the mail server.";
     } else if (invitation.delivery_status === "Failed") {
         message =
             "Invitation saved, but email delivery failed. " +
@@ -773,7 +792,9 @@ async function loadIncidentDetails() {
         ) {
             return;
         }
-        renderIncidentDetails(incident, events, actions);
+        redrawSection("incident-detail-content", () => {
+            renderIncidentDetails(incident, events, actions);
+        });
     } catch (error) {
         if (
             isCurrentSession(version) &&
@@ -834,6 +855,7 @@ function renderIncidentDetails(incident, events, actions) {
         ],
         events.map(event => {
             const evidence = document.createElement("pre");
+            evidence.dataset.scrollKey = "event-" + event.event_id;
             try {
                 evidence.textContent = JSON.stringify(
                     JSON.parse(event.evidence),
@@ -958,11 +980,23 @@ function renderResponseControls(
         action.action_status === "Success" &&
         action.verification_status === "Verified"
     );
+    const blockedRecovery = incident.incident_status === "Contained" &&
+        cachedIncidents.some(other =>
+            other.device_id === incident.device_id &&
+            other.incident_id !== incident.incident_id &&
+            other.incident_status !== "Resolved" &&
+            ["HIGH", "CRITICAL"].includes(other.severity)
+        );
     if (pendingAction) {
         const message = document.createElement("p");
         message.className = "alert";
         message.textContent =
             "Waiting for controller execution or verification.";
+        controls.appendChild(message);
+    } else if (blockedRecovery) {
+        const message = document.createElement("p");
+        message.className = "alert";
+        message.textContent = "Recovery is blocked by another unresolved HIGH or CRITICAL incident on this device.";
         controls.appendChild(message);
     } else if (device?.provisioning_status !== "Ready") {
         const message = document.createElement("p");
@@ -1132,6 +1166,10 @@ async function loadDetectionResults(devices, version) {
     if (!isCurrentSession(version)) {
         return;
     }
+    redrawSection("detection-results", () => renderDetectionResults(devices, results));
+}
+
+function renderDetectionResults(devices, results) {
     const expandedResults = new Set(
         Array.from(
             $("detection-results")
@@ -1159,6 +1197,7 @@ async function loadDetectionResults(devices, version) {
         const summary = document.createElement("summary");
         summary.textContent = "View details";
         const payload = document.createElement("pre");
+        payload.dataset.scrollKey = "result-" + result.result_id;
         payload.textContent = JSON.stringify(
             result.payload,
             null,
@@ -1206,6 +1245,36 @@ async function loadDetectionResults(devices, version) {
 
 // Dashboard Refresh
 
+// Snapshot immediately before each synchronous redraw, never before a network wait.
+function redrawSection(id, draw) {
+    const root = $(id);
+    const positions = new Map();
+    function visit(callback) {
+        root.querySelectorAll(".table-wrapper").forEach((table, index) => {
+            callback(table, "table-" + index);
+        });
+        root.querySelectorAll("pre[data-scroll-key]").forEach(pre => {
+            callback(pre, pre.dataset.scrollKey);
+        });
+    }
+    visit((element, key) => {
+        positions.set(key, [element.scrollLeft, element.scrollTop]);
+    });
+    const anchor = document.elementFromPoint(20, 100)?.closest("section");
+    const before = anchor?.getBoundingClientRect().top;
+    draw();
+    visit((element, key) => {
+        const saved = positions.get(key);
+        if (!saved) return;
+        element.scrollLeft = saved[0];
+        element.scrollTop = saved[1];
+    });
+    if (anchor?.isConnected) {
+        const shift = anchor.getBoundingClientRect().top - before;
+        if (shift) window.scrollBy({ top: shift, behavior: "instant" });
+    }
+}
+
 async function loadDashboard() {
     if (!hasRole("company_admin")) {
         return;
@@ -1226,9 +1295,10 @@ async function loadDashboard() {
             return;
         }
         cachedDevices = devices;
+        cachedIncidents = incidents;
         renderOverview(devices, incidents);
-        updateDeviceTable();
-        renderIncidents(incidents, devices);
+        redrawSection("devices", updateDeviceTable);
+        redrawSection("incidents", () => renderIncidents(incidents, devices));
         await loadIncidentDetails();
         if (!isCurrentSession(version)) {
             return;
@@ -1261,6 +1331,7 @@ async function loadDashboard() {
             return;
         }
         cachedDevices = [];
+        cachedIncidents = [];
         closeIncidentDetails();
         showSectionError("overview", "System Overview");
         showSectionError("incidents", "Security Incidents");
